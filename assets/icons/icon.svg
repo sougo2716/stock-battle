@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgPastel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="50%" stop-color="#FBF9FD"/>
+      <stop offset="100%" stop-color="#FCE7F3"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bgPastel)"/>
+  <g transform="translate(214, 72)">
+    <path d="M12 58 L2 14 L28 36 L42 6 L56 36 L82 14 L72 58 Z" fill="#FBBF24" stroke="#D97706" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+  <!-- Sogo Bear -->
+  <g transform="translate(64, 154)">
+    <circle cx="42" cy="48" r="32" fill="#BAE6FD" stroke="#0EA5E9" stroke-width="10"/>
+    <circle cx="154" cy="48" r="32" fill="#BAE6FD" stroke="#0EA5E9" stroke-width="10"/>
+    <rect x="14" y="40" width="168" height="156" rx="76" fill="#E0F2FE" stroke="#0EA5E9" stroke-width="11"/>
+    <ellipse cx="52" cy="134" rx="16" ry="10" fill="#FBCFE8"/>
+    <ellipse cx="144" cy="134" rx="16" ry="10" fill="#FBCFE8"/>
+    <circle cx="72" cy="112" r="10" fill="#2A2438"/>
+    <circle cx="124" cy="112" r="10" fill="#2A2438"/>
+    <ellipse cx="98" cy="132" rx="22" ry="16" fill="#FFFFFF"/>
+    <circle cx="98" cy="127" r="7" fill="#2A2438"/>
+    <path d="M88 140 Q98 148 108 140" fill="none" stroke="#2A2438" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <!-- Rico Bunny -->
+  <g transform="translate(256, 134)">
+    <ellipse cx="64" cy="44" rx="22" ry="54" transform="rotate(-10 64 44)" fill="#FCE7F3" stroke="#EC4899" stroke-width="10"/>
+    <ellipse cx="132" cy="44" rx="22" ry="54" transform="rotate(10 132 44)" fill="#FCE7F3" stroke="#EC4899" stroke-width="10"/>
+    <rect x="14" y="64" width="168" height="152" rx="74" fill="#FCE7F3" stroke="#EC4899" stroke-width="11"/>
+    <ellipse cx="52" cy="154" rx="16" ry="10" fill="#FDA4AF" opacity="0.8"/>
+    <ellipse cx="144" cy="154" rx="16" ry="10" fill="#FDA4AF" opacity="0.8"/>
+    <circle cx="72" cy="132" r="10" fill="#2A2438"/>
+    <circle cx="124" cy="132" r="10" fill="#2A2438"/>
+    <circle cx="98" cy="146" r="7" fill="#EC4899"/>
+    <path d="M88 158 Q98 166 108 158" fill="none" stroke="#2A2438" stroke-width="7" stroke-linecap="round"/>
+  </g>
+</svg>

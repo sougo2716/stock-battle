@@ -1,0 +1,291 @@
+name: Weekly AI Battle Commentary
+
+on:
+  schedule:
+    # Every Saturday 21:00 JST (12:00 UTC)
+    - cron: '0 12 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: stock-battle-data
+  cancel-in-progress: false
+
+jobs:
+  generate-weekly-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt "requests>=2.31,<3.0"
+
+      - name: Generate factual weekly battle commentary
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: |
+          python - << 'EOF'
+          import json, os, re
+          from datetime import datetime, timezone, timedelta
+          import requests
+
+          with open("data/dashboard.json", encoding="utf-8") as f:
+              dash = json.load(f)
+          meta = dash.get("meta", {})
+          if meta.get("mode") != "live":
+              print("Dashboard is not in live mode; skipping weekly report.")
+              raise SystemExit(0)
+          if meta.get("activeTradesCount", 0) == 0:
+              print("Day-0 (no active trades yet); skipping weekly report.")
+              raise SystemExit(0)
+
+          with open("data/reports.json", encoding="utf-8") as f:
+              reports = json.load(f)
+
+          jst = timezone(timedelta(hours=9))
+          now = datetime.now(jst)
+          iso = now.isocalendar()
+          is_finished = bool(meta.get("isFinished"))
+          if is_finished:
+              end_tag = meta.get("endDate") or meta.get("asOfDate") or "final"
+              report_id = f"rep_final_{end_tag}"
+          else:
+              report_id = f"rep_{iso.year}_w{iso.week:02d}"
+          if any(r.get("id") == report_id for r in reports):
+              print(f"Report {report_id} already exists.")
+              raise SystemExit(0)
+
+          end_dt = now.strftime("%Y-%m-%d")
+          if is_finished:
+              end_cap = meta.get("endDate") or meta.get("asOfDate") or end_dt
+              if end_dt > end_cap:
+                  end_dt = end_cap
+          end_ref = datetime.strptime(end_dt, "%Y-%m-%d")
+          start_dt = (end_ref - timedelta(days=6)).strftime("%Y-%m-%d")
+          week_pts = [pt for pt in dash.get("history", []) if start_dt <= pt["date"] <= end_dt]
+          if not week_pts:
+              week_pts = dash.get("history", [])[-5:]
+          if is_finished and week_pts:
+              start_dt = week_pts[0]["date"]
+              end_dt = meta.get("endDate") or week_pts[-1]["date"]
+
+          # Pre-compute verified weekly facts strictly from history
+          week_reversals = 0
+          prev_l = None
+          for pt in week_pts:
+              if pt["spreadJpy"] == 0:
+                  continue
+              cur_l = "sogo" if pt["spreadJpy"] > 0 else "rico"
+              if prev_l and cur_l != prev_l:
+                  week_reversals += 1
+              prev_l = cur_l
+
+          start_spread = week_pts[0]["spreadJpy"] if week_pts else 0
+          end_spread = week_pts[-1]["spreadJpy"] if week_pts else 0
+          sogo = dash["players"]["sogo"]
+          rico = dash["players"]["rico"]
+          sb = dash["scoreboard"]
+
+          week_trades = [
+              {
+                  "playerId": tr["playerId"],
+                  "date": tr["date"],
+                  "side": tr["side"],
+                  "name": tr["name"],
+                  "totalJpy": tr["totalJpy"],
+              }
+              for tr in dash.get("recentTrades", [])
+              if start_dt <= tr.get("date", "") <= end_dt
+          ]
+
+          all_holdings = [
+              {
+                  "playerId": "sogo",
+                  "name": h["name"],
+                  "ticker": h["ticker"],
+                  "pnlPct": h["unrealizedPnlPct"],
+                  "weekChangeJpy": h.get("weekChangeJpy", 0),
+              }
+              for h in sogo.get("holdings", [])
+          ] + [
+              {
+                  "playerId": "rico",
+                  "name": h["name"],
+                  "ticker": h["ticker"],
+                  "pnlPct": h["unrealizedPnlPct"],
+                  "weekChangeJpy": h.get("weekChangeJpy", 0),
+              }
+              for h in rico.get("holdings", [])
+          ]
+          top_holding = max(
+              all_holdings,
+              key=lambda x: (abs(x.get("weekChangeJpy", 0)), abs(x["pnlPct"])),
+              default={"ticker": "-", "playerId": sb["leaderId"]},
+          )
+
+          # Deterministic factual fallback
+          start_leader = "Sogo" if start_spread > 0 else ("Rico" if start_spread < 0 else "同点")
+          end_leader = "Sogo" if end_spread > 0 else ("Rico" if end_spread < 0 else "同点")
+          leader_name = "Sogo" if sb["leaderId"] == "sogo" else "Rico"
+          if is_finished:
+              if sb["isTie"]:
+                  fb_headline = "シーズン最終決着！まさかの同点引き分けで閉幕"
+              else:
+                  fb_headline = f"シーズン最終決着！{leader_name}が¥{sb['leadAmountJpy']:,}差で優勝！"
+          elif sb["isTie"]:
+              fb_headline = "大接戦！週末時点で¥0差のぴったり同点"
+          else:
+              fb_headline = f"{leader_name}が¥{sb['leadAmountJpy']:,}リード！差額の攻防が続いた1週間"
+
+          start_desc = "同点" if start_spread == 0 else f"{start_leader}¥{abs(start_spread):,}リード"
+          end_desc = "同点" if end_spread == 0 else f"{end_leader}¥{abs(end_spread):,}リード"
+          fallback = {
+              "headline": fb_headline,
+              "summary": (
+                  f"今週は週初（{start_desc}）から週末（{end_desc}）へ推移し、"
+                  f"期間中の首位交代は{week_reversals}回でした。"
+                  f"現在Sogoが¥{sogo['totalEquityJpy']:,}（{sogo['totalReturnPct']:+.2f}%）、"
+                  f"Ricoが¥{rico['totalEquityJpy']:,}（{rico['totalReturnPct']:+.2f}%）となっています。"
+              ),
+              "mvpTicker": top_holding["ticker"],
+              "mvpPlayerId": top_holding["playerId"],
+          }
+
+          parsed = fallback
+          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+          model = (os.environ.get("GEMINI_MODEL") or "gemini-flash-latest").strip()
+          if api_key:
+              try:
+                  facts = {
+                      "period": f"{start_dt} 〜 {end_dt}",
+                      "weekStartSpreadJpy": start_spread,
+                      "weekEndSpreadJpy": end_spread,
+                      "weekReversalsCount": week_reversals,
+                      "currentLeader": sb["leaderId"],
+                      "leadAmountJpy": sb["leadAmountJpy"],
+                      "sogo": {"equityJpy": sogo["totalEquityJpy"], "returnPct": sogo["totalReturnPct"]},
+                      "rico": {"equityJpy": rico["totalEquityJpy"], "returnPct": rico["totalReturnPct"]},
+                      "weekTrades": week_trades,
+                      "topMover": top_holding,
+                  }
+                  prompt = f"""
+                  あなたは投資番組「WBS」とスポーツ実況を掛け合わせた株式バトル実況アナウンサーです。
+                  以下の「確定済み事実データ」のみを使って、数値や逆転回数を絶対に創作・改変せずに日本語で週次実況を作成してください。
+                  逆転回数が0回なら「逆転」という言葉は使わないでください。
+
+                  確定済み事実:
+                  {json.dumps(facts, ensure_ascii=False)}
+
+                  以下のJSON形式のみ出力:
+                  {{
+                    "headline": "30〜45文字のキャッチーな見出し",
+                    "summary": "130〜180文字の正確な週次総括",
+                    "mvpTicker": "{top_holding['ticker']}",
+                    "mvpPlayerId": "{top_holding['playerId']}"
+                  }}
+                  """
+                  url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                  resp = requests.post(
+                      url,
+                      json={
+                          "contents": [{"parts": [{"text": prompt}]}],
+                          "generationConfig": {"responseMimeType": "application/json"},
+                      },
+                      timeout=30,
+                  )
+                  resp.raise_for_status()
+                  raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                  ai_json = json.loads(re.sub(r"^```json|```$", "", raw_text.strip()).strip())
+                  if ai_json.get("headline") and ai_json.get("summary"):
+                      parsed = ai_json
+              except Exception as exc:
+                  print(f"[warn] Gemini report generation failed ({exc}); using factual template.")
+
+          raw_mvp_pid = str(parsed.get("mvpPlayerId", "")).strip().lower()
+          mvp_pid = raw_mvp_pid if raw_mvp_pid in {"sogo", "rico"} else top_holding["playerId"]
+          mvp_ticker = str(parsed.get("mvpTicker", "")).strip() or top_holding["ticker"]
+
+          new_report = {
+              "id": report_id,
+              "weekLabel": "FINAL RECAP" if is_finished else f"WEEK {iso.week:02d} RECAP",
+              "period": f"{start_dt} 〜 {end_dt}",
+              "headline": str(parsed["headline"]).strip(),
+              "summary": str(parsed["summary"]).strip(),
+              "mvpTicker": mvp_ticker,
+              "mvpPlayerId": mvp_pid,
+              "leadDeltaJpy": end_spread,
+              "generatedAt": now.isoformat(timespec="seconds"),
+          }
+          reports.insert(0, new_report)
+          with open("data/reports.json", "w", encoding="utf-8", newline="\n") as f:
+              json.dump(reports, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(f"Added {report_id}")
+          EOF
+
+      - name: Commit updated reports.json and sync latest dashboard.json
+        run: |
+          git config user.name "stock-battle-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/reports.json
+          if git diff --cached --quiet; then
+            echo "No new weekly report to commit"
+            exit 0
+          fi
+          git commit -m "chore: add weekly AI battle commentary"
+          python scripts/update_prices.py --sync-reports-only
+          git add data/dashboard.json
+          if ! git diff --cached --quiet; then
+            git commit --amend --no-edit
+          fi
+          if ! git push; then
+            git pull --rebase origin main
+            python scripts/update_prices.py --sync-reports-only
+            git add data/dashboard.json
+            if ! git diff --cached --quiet; then
+              git commit --amend --no-edit
+            fi
+            git push
+          fi
+
+  deploy-pages:
+    needs: generate-weekly-report
+    if: vars.DISABLE_PAGES != 'true'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+
+      - name: Stage public files into _site
+        run: |
+          mkdir -p _site/data
+          cp index.html manifest.webmanifest robots.txt sw.js _site/
+          cp -r assets _site/assets
+          cp data/dashboard.json _site/data/dashboard.json
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

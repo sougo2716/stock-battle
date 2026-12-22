@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sogo vs Rico — 10万円株式運用バトル</title>
+  <meta name="description" content="元手10万円から始まるSogo vs Ricoの株式運用バトル" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#FBF9FD" />
+
+  <!-- iOS / Android PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Sogo vs Rico" />
+  <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/icons/icon-192.png" />
+
+  <!-- Fonts: Plus Jakarta Sans + Zen Maru Gothic (no slashed zeros) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=6" />
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-glow ambient-glow--sogo"></div>
+    <div class="ambient-glow ambient-glow--rico"></div>
+  </div>
+
+  <div id="app" class="app-shell">
+    <div class="loading-screen">
+      <div class="loading-pulse"></div>
+      <p>バトルの準備中...</p>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="./assets/js/app.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "battle": {
+    "title": "SOGO vs RICO",
+    "subtitle": "¥100,000 STOCK BATTLE",
+    "startDate": "2027-01-01",
+    "endDate": "2027-03-31",
+    "initialCapitalJpy": 100000,
+    "seasonRules": "元手100,000円で2027-03-31時点の総資産（評価額＋買付余力）を競うバトル。米国株は円貨決済（売却時円換算）ルール、同点時は引き分け。",
+    "players": [
+      {
+        "id": "sogo",
+        "name": "Sogo",
+        "color": "#0EA5E9",
+        "style": "未設定"
+      },
+      {
+        "id": "rico",
+        "name": "Rico",
+        "color": "#EC4899",
+        "style": "未設定"
+      }
+    ]
+  },
+  "trades": []
+}

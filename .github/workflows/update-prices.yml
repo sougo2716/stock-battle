@@ -1,0 +1,121 @@
+name: Update Market Prices & Deploy Pages
+
+on:
+  schedule:
+    # JST 06:30 (Tue-Sat -> Mon-Fri 21:30 UTC)
+    - cron: '30 21 * * 1-5'
+    # JST 09:30 (Mon-Fri -> 00:30 UTC)
+    - cron: '30 0 * * 1-5'
+    # JST 15:40 (Mon-Fri -> 06:40 UTC)
+    - cron: '40 6 * * 1-5'
+    # JST 21:55 WBS check-in (Mon-Fri -> 12:55 UTC)
+    - cron: '55 12 * * 1-5'
+    # JST 23:30 (Mon-Fri -> 14:30 UTC)
+    - cron: '30 14 * * 1-5'
+  push:
+    branches:
+      - main
+    paths:
+      - 'data/trades.json'
+      - 'data/reports.json'
+      - 'scripts/update_prices.py'
+      - 'assets/**'
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'robots.txt'
+      - 'sw.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: stock-battle-data
+  cancel-in-progress: false
+
+jobs:
+  update-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Record initial trades.json SHA
+        id: pre_sha
+        run: echo "sha=$(sha256sum data/trades.json | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Run accounting unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Strictly verify trades.json ledger integrity
+        run: python scripts/update_prices.py --check-ledger
+
+      - name: Fetch live prices and compute dashboard JSON
+        run: python scripts/update_prices.py
+
+      - name: Commit updated dashboard.json and price_cache.json
+        run: |
+          git config user.name "stock-battle-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/dashboard.json data/price_cache.json
+          if git diff --cached --quiet; then
+            echo "No changes to data files"
+            exit 0
+          fi
+          git commit -m "chore: update market prices & dashboard snapshot"
+          if ! git push; then
+            git pull --rebase origin main
+            NEW_SHA=$(sha256sum data/trades.json | awk '{print $1}')
+            if [ "$NEW_SHA" != "${{ steps.pre_sha.outputs.sha }}" ]; then
+              echo "trades.json changed mid-run; re-running tests and dashboard computation..."
+              python -m unittest discover -s tests -v
+              python scripts/update_prices.py --check-ledger
+              python scripts/update_prices.py
+              git add data/dashboard.json data/price_cache.json
+              if ! git diff --cached --quiet; then
+                git commit --amend --no-edit
+              fi
+            fi
+            git push
+          fi
+
+  deploy-pages:
+    needs: update-dashboard
+    if: github.event_name != 'pull_request' && vars.DISABLE_PAGES != 'true'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+
+      - name: Stage public files into _site
+        run: |
+          mkdir -p _site/data
+          cp index.html manifest.webmanifest robots.txt sw.js _site/
+          cp -r assets _site/assets
+          cp data/dashboard.json _site/data/dashboard.json
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

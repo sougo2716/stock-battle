@@ -1,0 +1,120 @@
+{
+  "meta": {
+    "schemaVersion": 3,
+    "ledgerVersion": "4f53cda18c2b",
+    "title": "SOGO vs RICO",
+    "subtitle": "¥100,000 STOCK BATTLE",
+    "startDate": "2027-01-01",
+    "endDate": "2027-03-31",
+    "seasonRules": "元手100,000円で2027-03-31時点の総資産（評価額＋買付余力）を競うバトル。米国株は円貨決済（売却時円換算）ルール、同点時は引き分け。",
+    "asOfDate": "2027-01-01",
+    "updatedAt": "2026-12-22T15:06:54+09:00",
+    "initialCapitalJpy": 100000,
+    "mode": "live",
+    "usdjpy": 154.75,
+    "usdjpyChange": 0.0,
+    "usdjpyChangePct": 0.0,
+    "daysElapsed": 1,
+    "daysRemaining": 89,
+    "isFinished": false,
+    "activeTradesCount": 0,
+    "priceSources": {
+      "jpStockAsOf": "2027-01-01",
+      "usStockAsOf": "2027-01-01",
+      "fxAsOf": "2027-01-01"
+    },
+    "warnings": []
+  },
+  "scoreboard": {
+    "leaderId": "sogo",
+    "trailerId": "rico",
+    "isTie": true,
+    "leadAmountJpy": 0,
+    "toOvertakeJpy": 0,
+    "leadReturnPct": 0.0,
+    "leadChangesCount": 0,
+    "spreadChangeJpy": 0,
+    "dailyHeadline": "ふたりの10万円バトル、開幕！最初の取引スクショをLINEで送ろう",
+    "dailyMover": null
+  },
+  "players": {
+    "sogo": {
+      "id": "sogo",
+      "name": "Sogo",
+      "color": "#0EA5E9",
+      "style": "未設定",
+      "totalEquityJpy": 100000,
+      "cashJpy": 100000,
+      "stockValueJpy": 0,
+      "cashRatioPct": 100.0,
+      "totalPnlJpy": 0,
+      "totalReturnPct": 0.0,
+      "dayChangeJpy": 0,
+      "dayChangePct": 0.0,
+      "unrealizedPnlJpy": 0,
+      "realizedPnlJpy": 0,
+      "dividendsJpy": 0,
+      "allocationJpy": {
+        "JP_STOCK": 0,
+        "US_STOCK": 0,
+        "ETF": 0,
+        "CASH": 100000
+      },
+      "allocationPct": {
+        "JP_STOCK": 0.0,
+        "US_STOCK": 0.0,
+        "ETF": 0.0,
+        "CASH": 100.0
+      },
+      "holdings": []
+    },
+    "rico": {
+      "id": "rico",
+      "name": "Rico",
+      "color": "#EC4899",
+      "style": "未設定",
+      "totalEquityJpy": 100000,
+      "cashJpy": 100000,
+      "stockValueJpy": 0,
+      "cashRatioPct": 100.0,
+      "totalPnlJpy": 0,
+      "totalReturnPct": 0.0,
+      "dayChangeJpy": 0,
+      "dayChangePct": 0.0,
+      "unrealizedPnlJpy": 0,
+      "realizedPnlJpy": 0,
+      "dividendsJpy": 0,
+      "allocationJpy": {
+        "JP_STOCK": 0,
+        "US_STOCK": 0,
+        "ETF": 0,
+        "CASH": 100000
+      },
+      "allocationPct": {
+        "JP_STOCK": 0.0,
+        "US_STOCK": 0.0,
+        "ETF": 0.0,
+        "CASH": 100.0
+      },
+      "holdings": []
+    }
+  },
+  "history": [
+    {
+      "date": "2027-01-01",
+      "sogoEquity": 100000,
+      "ricoEquity": 100000,
+      "sogoReturnPct": 0.0,
+      "ricoReturnPct": 0.0,
+      "spreadJpy": 0,
+      "usdjpy": 154.75,
+      "events": []
+    }
+  ],
+  "recentTrades": [],
+  "reports": [],
+  "marketSnapshot": {
+    "usdjpy": 154.75,
+    "tickers": {}
+  }
+}
