@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=6';
+import { CONFIG } from './config.js?v=8';
 
 const memoryFallback = new Map();
 const VALID_ROLES = new Set(['sogo', 'rico', 'guest']);
@@ -59,13 +59,16 @@ export async function fetchDashboard() {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
+    const fromSwOffline = res.headers.get('X-Stock-Battle-Offline') === '1';
     const data = await res.json();
-    saveCachedDashboard(data);
+    if (!fromSwOffline) {
+      saveCachedDashboard(data);
+    }
     return {
       ...data,
       meta: {
         ...(data.meta || {}),
-        isOfflineCache: false,
+        isOfflineCache: fromSwOffline,
       },
     };
   } catch (err) {

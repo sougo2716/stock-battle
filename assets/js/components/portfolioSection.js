@@ -7,9 +7,27 @@ import {
   formatSignedJpy,
   formatSignedPct,
   pnlClass,
-} from '../format.js?v=6';
-import { sectionIcon } from './icons.js?v=6';
-import { renderMascot } from './mascots.js?v=6';
+} from '../format.js?v=8';
+import { sectionIcon } from './icons.js?v=8';
+import { renderMascot } from './mascots.js?v=8';
+
+function resolvePlayerTheme(player) {
+  const custom = String(player?.style || '').trim();
+  if (custom && custom !== '未設定') {
+    return custom;
+  }
+  const holdings = player?.holdings || [];
+  if (holdings.length === 0) {
+    return '現金100%・エントリー待ち';
+  }
+  const hasUsd = holdings.some((h) => h.currency === 'USD' || h.assetType === 'US_STOCK');
+  const hasJpy = holdings.some((h) => h.currency === 'JPY' || h.assetType === 'JP_STOCK');
+  const allEtf = holdings.every((h) => h.assetType === 'ETF');
+  if (allEtf) return 'ETFコツコツ運用';
+  if (hasUsd && hasJpy) return '日米ミックス運用';
+  if (hasUsd) return '米国株フォーカス';
+  return '日本株フォーカス';
+}
 
 export function renderPortfolioSection(
   container,
@@ -58,7 +76,7 @@ export function renderPortfolioSection(
       </div>
 
       <div class="portfolio-summary-strip">
-        <span class="style-pill">テーマ: ${escapeHtml(player.style || 'バランス運用')}</span>
+        <span class="style-pill">テーマ: ${escapeHtml(resolvePlayerTheme(player))}</span>
         <span>通算損益 <strong class="${pnlClass(player.totalPnlJpy)}">${formatSignedJpy(player.totalPnlJpy)}</strong></span>
       </div>
 
@@ -140,11 +158,18 @@ function renderHoldingCard(h, playerId, isExpanded) {
             </div>
           </div>
 
-          <div class="holding-card__numbers">
-            <div class="holding-card__val">${formatJpy(h.marketValueJpy)}</div>
-            <div class="holding-card__pnl ${pnlCls}">
-              ${formatSignedJpy(h.unrealizedPnlJpy)} (${formatSignedPct(h.unrealizedPnlPct)})
+          <div class="holding-card__right">
+            <div class="holding-card__numbers">
+              <div class="holding-card__val">${formatJpy(h.marketValueJpy)}</div>
+              <div class="holding-card__pnl ${pnlCls}">
+                ${formatSignedJpy(h.unrealizedPnlJpy)} (${formatSignedPct(h.unrealizedPnlPct)})
+              </div>
             </div>
+            <span class="holding-card__chevron" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </span>
           </div>
         </div>
 
@@ -189,7 +214,7 @@ function renderHoldingCard(h, playerId, isExpanded) {
             realizedAndDiv !== 0
               ? `
             <div class="detail-kv" ${h.currency === 'USD' ? '' : 'style="grid-column: 1 / -1;"'}>
-              <span class="detail-kv__k">これまでの利確・配当</span>
+              <span class="detail-kv__k">確定損益・配当</span>
               <span class="detail-kv__v ${pnlClass(realizedAndDiv)}">${formatSignedJpy(realizedAndDiv)}</span>
             </div>
           `

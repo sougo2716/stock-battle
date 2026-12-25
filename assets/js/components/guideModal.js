@@ -1,8 +1,10 @@
-import { escapeHtml } from '../format.js?v=6';
+import { CONFIG } from '../config.js?v=8';
+import { escapeHtml } from '../format.js?v=8';
+import { renderMascot } from './mascots.js?v=8';
 
 export function renderGuideModal(
   container,
-  { data, viewerRole, showDebugInfo, onChangeRole, onClose }
+  { data, viewerRole, showDebugInfo, skipAnimation = false, onChangeRole, onClose }
 ) {
   const { meta } = data;
   const srcs = meta.priceSources || {};
@@ -11,10 +13,11 @@ export function renderGuideModal(
     '日本時間の通常取引終了後の終値・為替レートで集計。';
 
   const currentRole = viewerRole || 'guest';
+  const staticCls = skipAnimation ? ' is-static' : '';
 
   container.innerHTML = `
-    <div class="modal-backdrop" id="guide-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-      <div class="modal-sheet">
+    <div class="modal-backdrop${staticCls}" id="guide-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <div class="modal-sheet${staticCls}">
         <div class="modal-header">
           <h2 class="modal-title" id="guide-title">バトルの使い方</h2>
           <button type="button" class="btn-icon-close" id="btn-guide-x" aria-label="閉じる">✕</button>
@@ -27,14 +30,16 @@ export function renderGuideModal(
               自分の名前を選んでおくと「あなた」バッジと初期タブが合います（選ばなくても見られます）。
             </p>
             <div class="role-picker" role="group" aria-label="表示モード切替">
-              <button type="button" class="role-picker__btn ${currentRole === 'sogo' ? 'is-active' : ''}" data-role-pick="sogo">
-                🐻 Sogo
+              <button type="button" class="role-picker__btn ${currentRole === 'sogo' ? 'is-active' : ''}" aria-pressed="${currentRole === 'sogo'}" data-role-pick="sogo">
+                ${renderMascot('sogo', { mood: 'tie', size: 20 })}
+                <span>Sogo</span>
               </button>
-              <button type="button" class="role-picker__btn ${currentRole === 'rico' ? 'is-active' : ''}" data-role-pick="rico">
-                🐰 Rico
+              <button type="button" class="role-picker__btn ${currentRole === 'rico' ? 'is-active' : ''}" aria-pressed="${currentRole === 'rico'}" data-role-pick="rico">
+                ${renderMascot('rico', { mood: 'tie', size: 20 })}
+                <span>Rico</span>
               </button>
-              <button type="button" class="role-picker__btn ${currentRole === 'guest' ? 'is-active' : ''}" data-role-pick="guest">
-                👀 観戦
+              <button type="button" class="role-picker__btn ${currentRole === 'guest' ? 'is-active' : ''}" aria-pressed="${currentRole === 'guest'}" data-role-pick="guest">
+                <span>観戦</span>
               </button>
             </div>
           </div>
@@ -77,10 +82,10 @@ export function renderGuideModal(
             <details class="debug-panel" open>
               <summary class="debug-panel__summary">管理情報（デバッグ用）</summary>
               <div class="debug-panel__body">
-                <div>Schema v${escapeHtml(String(meta.schemaVersion || 3))} ・ PWA v6 ・ モード: ${escapeHtml(meta.mode || 'live')}</div>
+                <div>Schema v${escapeHtml(String(meta.schemaVersion || 3))} ・ PWA v${escapeHtml(String(CONFIG.appVersion))} ・ モード: ${escapeHtml(meta.mode || 'live')}</div>
                 <div>基準日: ${escapeHtml(meta.asOfDate || '-')} ・ 取引数: ${escapeHtml(String(meta.activeTradesCount ?? 0))}件</div>
                 <div>USD/JPY: ${escapeHtml(String(meta.usdjpy || '-'))} ・ 更新: ${escapeHtml(meta.updatedAt || '-')}</div>
-                <div>日本株: ${escapeHtml(srcs.jpStockAsOf || '-')} / 米国株: ${escapeHtml(srcs.usStockAsOf || '-')} / 為替: ${escapeHtml(srcs.fxAsOf || '-')}</div>
+                <div>日本株: ${escapeHtml(srcs.jpStockAsOf || '保有なし')} / 米国株: ${escapeHtml(srcs.usStockAsOf || '保有なし')} / 為替: ${escapeHtml(srcs.fxAsOf || '-')}</div>
               </div>
             </details>
           `

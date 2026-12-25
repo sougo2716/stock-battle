@@ -6,8 +6,8 @@ import {
   formatShares,
   formatShortDate,
   formatSideJa,
-} from '../format.js?v=6';
-import { sectionIcon } from './icons.js?v=6';
+} from '../format.js?v=8';
+import { sectionIcon } from './icons.js?v=8';
 
 const INITIAL_VISIBLE_TRADES = 4;
 
@@ -56,11 +56,6 @@ function sideBadgeClass(side) {
   return 'side-pill--buy';
 }
 
-function sideLabelJa(side) {
-  if (side === 'SPLIT') return '分割';
-  return formatSideJa(side);
-}
-
 function renderTradesList(trades, showAll) {
   if (trades.length === 0) {
     return `<p class="text-muted">まだ取引がありません。最初の取引スクショをLINEでSogoに送ろう！</p>`;
@@ -99,7 +94,7 @@ function renderTradesList(trades, showAll) {
                   <span class="player-pill player-pill--${isSogo ? 'sogo' : 'rico'}">
                     ${isSogo ? 'Sogo' : 'Rico'}
                   </span>
-                  <span class="side-pill ${sideBadgeClass(side)}">${sideLabelJa(side)}</span>
+                  <span class="side-pill ${sideBadgeClass(side)}">${formatSideJa(side)}</span>
                 </div>
                 <span class="feed-item__date">${escapeHtml(formatShortDate(tr.date))}</span>
               </div>
@@ -155,6 +150,10 @@ function renderReportsList(reports) {
               : deltaNum > 0
                 ? `週末 Sogo ${formatJpy(deltaNum)}差`
                 : `週末 Rico ${formatJpy(Math.abs(deltaNum))}差`;
+          const hasMvpTicker = cleanMvp && cleanMvp !== '-';
+          const mvpHtml = hasMvpTicker
+            ? `<span>今週の注目: <strong>${escapeHtml(cleanMvp)}</strong> (${mvpIsSogo ? 'Sogo' : 'Rico'})</span>`
+            : `<span>今週の注目: <strong>ポジション調整</strong></span>`;
           return `
             <article class="report-card">
               <div class="report-card__head">
@@ -164,7 +163,7 @@ function renderReportsList(reports) {
               <h3 class="report-card__headline">${escapeHtml(rep.headline)}</h3>
               <p class="report-card__body">${escapeHtml(rep.summary)}</p>
               <div class="report-card__mvp">
-                <span>今週の注目: <strong>${escapeHtml(cleanMvp)}</strong> (${mvpIsSogo ? 'Sogo' : 'Rico'})</span>
+                ${mvpHtml}
                 <span>${escapeHtml(spreadLabel)}</span>
               </div>
             </article>

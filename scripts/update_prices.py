@@ -42,7 +42,7 @@ OUTPUT_PATH = ROOT_DIR / "data" / "dashboard.json"
 
 SCHEMA_VERSION = 3
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-JP_BARE_CODE_RE = re.compile(r"^(?:\d{4}|\d{3}[A-Za-z])$")
+JP_BARE_CODE_RE = re.compile(r"^(?:\d{4}|\d{3}[A-Za-z]|\d[A-Za-z]\d[0-9A-Za-z])$")
 VALID_SIDES = {"BUY", "SELL", "DIVIDEND", "SPLIT"}
 VALID_CURRENCIES = {"JPY", "USD"}
 VALID_ASSET_TYPES = {"JP_STOCK", "US_STOCK", "ETF"}
@@ -483,9 +483,9 @@ def resolve_market_series_from_cache(
         for ts, val in live_series.items():
             hist_map[ts.strftime("%Y-%m-%d")] = round(float(val), 4)
         latest_observed_str = live_series.index[-1].strftime("%Y-%m-%d")
-        # Detect if latest live observation lags behind the reference date by > 4 days
+        # Detect if latest live observation lags behind the reference date by > 7 calendar days (~5 business days, tolerating New Year's / Golden Week)
         ref_dt = stale_ref_date if stale_ref_date is not None else dates[-1]
-        if (ref_dt - live_series.index[-1]).days > 4:
+        if (ref_dt - live_series.index[-1]).days > 7:
             used_stale = True
     elif hist_map:
         used_stale = True
@@ -559,7 +559,7 @@ def fetch_live_market_data(
     all_symbols = list(dict.fromkeys(tickers + ["USDJPY=X"]))
     anchor_start = min(pd.Timestamp(start_date), pd.Timestamp(end_date))
     anchor_end = max(pd.Timestamp(end_date), dates[-1])
-    fetch_start = (anchor_start - pd.Timedelta(days=10)).strftime("%Y-%m-%d")
+    fetch_start = (anchor_start - pd.Timedelta(days=14)).strftime("%Y-%m-%d")
     fetch_end = (pd.Timestamp(end_date) + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
     full_idx = pd.date_range(start=fetch_start, end=anchor_end, freq="D")
     stale_ref_date = min(dates[-1], pd.Timestamp(end_date))
@@ -711,6 +711,7 @@ def _build_daily_headline(
     lead_amount: int,
     players_meta_by_id: dict[str, dict[str, Any]],
     is_finished: bool = False,
+    is_pre_season: bool = False,
 ) -> tuple[str, int]:
     """Generate a 100% factual, zero-API daily micro-commentary headline."""
     if is_finished:
@@ -718,6 +719,9 @@ def _build_daily_headline(
             return "シーズン決着！最終日まで同点の歴史的引き分け！", 0
         leader_name = players_meta_by_id[leader_id]["name"]
         return f"シーズン決着！{leader_name} が ¥{lead_amount:,} 差で優勝！", 0
+
+    if is_pre_season:
+        return "ふたりの10万円バトル、まもなく開幕！", 0
 
     if active_trades_count == 0:
         return "ふたりの10万円バトル、開幕！最初の取引スクショをLINEで送ろう", 0
@@ -878,7 +882,12 @@ def compute_dashboard(
     latest_dt = dates[-1]
     latest_dt_str = latest_dt.strftime("%Y-%m-%d")
     check_dt_str = eval_date or raw_latest_dt_str
-    is_finished = bool(end_date_cfg and check_dt_str >= end_date_cfg)
+    is_pre_season = bool(check_dt_str < battle["startDate"])
+    if is_demo:
+        is_finished = bool(end_date_cfg and check_dt_str >= end_date_cfg)
+    else:
+        # In live mode, finalize only after end_date has fully elapsed (so final day trading + US close finish first)
+        is_finished = bool(end_date_cfg and check_dt_str > end_date_cfg)
     effective_cutoff_str = min(check_dt_str, end_date_cfg) if end_date_cfg else check_dt_str
 
     all_trades = validated["trades"]
@@ -1260,6 +1269,7 @@ def compute_dashboard(
         lead_amount=lead_amount,
         players_meta_by_id=players_meta_by_id,
         is_finished=is_finished,
+        is_pre_season=is_pre_season,
     )
 
     daily_mover: dict[str, Any] | None = None
@@ -1277,12 +1287,20 @@ def compute_dashboard(
                 }
 
     start_ts = pd.Timestamp(battle["startDate"])
-    days_elapsed = max(1, int((latest_dt - start_ts).days) + 1)
+    if is_pre_season:
+        days_until_start = max(0, int((start_ts - pd.Timestamp(check_dt_str)).days))
+        days_elapsed = 0
+    else:
+        days_until_start = 0
+        days_elapsed = max(1, int((latest_dt - start_ts).days) + 1)
 
     days_remaining: int | None = None
     if end_date_cfg:
         if is_finished:
             days_remaining = 0
+        elif is_pre_season:
+            end_ts = pd.Timestamp(end_date_cfg)
+            days_remaining = max(0, int((end_ts - start_ts).days) + 1)
         else:
             end_ts = pd.Timestamp(end_date_cfg)
             days_remaining = max(0, int((end_ts - latest_dt).days))
@@ -1305,9 +1323,14 @@ def compute_dashboard(
     ledger_hash_src = json.dumps(all_trades, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ledger_version = hashlib.sha256(ledger_hash_src).hexdigest()[:12]
 
-    jp_as_of = [v for k, v in (as_of_map or {}).items() if k.endswith(".T")]
-    us_as_of = [v for k, v in (as_of_map or {}).items() if k != "USDJPY=X" and not k.endswith(".T")]
-    fx_as_of = (as_of_map or {}).get("USDJPY=X", latest_dt_str)
+    jp_as_of = [v for k, v in (as_of_map or {}).items() if k.endswith(".T") and v]
+    us_as_of = [v for k, v in (as_of_map or {}).items() if k != "USDJPY=X" and not k.endswith(".T") and v]
+    raw_fx_as_of = (as_of_map or {}).get("USDJPY=X")
+    if is_pre_season:
+        as_of_out = raw_fx_as_of if (raw_fx_as_of and raw_fx_as_of <= check_dt_str) else check_dt_str
+    else:
+        as_of_out = latest_dt_str
+    fx_as_of = raw_fx_as_of or as_of_out
 
     result = {
         "meta": {
@@ -1318,7 +1341,7 @@ def compute_dashboard(
             "startDate": battle["startDate"],
             "endDate": end_date_cfg,
             "seasonRules": battle.get("seasonRules", ""),
-            "asOfDate": latest_dt_str,
+            "asOfDate": as_of_out,
             "updatedAt": datetime.now(JST).isoformat(timespec="seconds"),
             "initialCapitalJpy": int(initial_capital),
             "mode": "demo" if is_demo else "live",
@@ -1327,11 +1350,13 @@ def compute_dashboard(
             "usdjpyChangePct": fx_change_pct,
             "daysElapsed": days_elapsed,
             "daysRemaining": days_remaining,
+            "daysUntilStart": days_until_start,
+            "isPreSeason": is_pre_season,
             "isFinished": is_finished,
             "activeTradesCount": len(trades),
             "priceSources": {
-                "jpStockAsOf": max(jp_as_of) if jp_as_of else latest_dt_str,
-                "usStockAsOf": max(us_as_of) if us_as_of else latest_dt_str,
+                "jpStockAsOf": max(jp_as_of) if jp_as_of else None,
+                "usStockAsOf": max(us_as_of) if us_as_of else None,
                 "fxAsOf": fx_as_of,
             },
             "warnings": list(dict.fromkeys(all_warnings)),

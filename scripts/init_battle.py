@@ -43,8 +43,8 @@ def main() -> None:
                 "米国株は円貨決済（売却時円換算）ルール、同点時は引き分け。"
             ),
             "players": [
-                {"id": "sogo", "name": "Sogo", "color": "#0EA5E9", "style": "未設定"},
-                {"id": "rico", "name": "Rico", "color": "#EC4899", "style": "未設定"},
+                {"id": "sogo", "name": "Sogo", "color": "#0EA5E9", "style": ""},
+                {"id": "rico", "name": "Rico", "color": "#EC4899", "style": ""},
             ],
         },
         "trades": [],

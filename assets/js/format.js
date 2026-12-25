@@ -41,6 +41,7 @@ export function formatSideJa(side) {
   const s = String(side || 'BUY').toUpperCase();
   if (s === 'SELL') return '売却';
   if (s === 'DIVIDEND') return '配当';
+  if (s === 'SPLIT') return '分割';
   return '購入';
 }
 

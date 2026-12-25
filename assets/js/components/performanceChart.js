@@ -6,8 +6,8 @@ import {
   formatSideJa,
   formatSignedJpy,
   pnlClass,
-} from '../format.js?v=6';
-import { sectionIcon } from './icons.js?v=6';
+} from '../format.js?v=8';
+import { sectionIcon } from './icons.js?v=8';
 
 const RANGES = [
   { id: '1W', label: '1週間', days: 7 },
@@ -62,11 +62,18 @@ export function renderPerformanceChart(
     values.push(pt.sogoEquity, pt.ricoEquity);
   }
 
-  let minV = Math.min(...values);
-  let maxV = Math.max(...values);
-  const span = Math.max(3000, maxV - minV);
-  minV -= span * 0.12;
-  maxV += span * 0.12;
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const rawSpan = rawMax - rawMin;
+  const pad = Math.max(400, rawSpan * 0.14);
+  let minV = rawMin - pad;
+  let maxV = rawMax + pad;
+  // Guarantee >= 4500 JPY total span (1500 JPY = 0.15万 per tick interval) so 0.1万 Y-axis labels never duplicate
+  if (maxV - minV < 4500) {
+    const mid = (minV + maxV) / 2;
+    minV = mid - 2250;
+    maxV = mid + 2250;
+  }
 
   const xAt = (idx) =>
     series.length <= 1
@@ -87,7 +94,7 @@ export function renderPerformanceChart(
       ? ''
       : `${buildPath(pts)} L${pts[pts.length - 1].x.toFixed(1)},${bottomY.toFixed(1)} L${pts[0].x.toFixed(1)},${bottomY.toFixed(1)} Z`;
 
-  const gridTicks = [0, 0.33, 0.66, 1].map((t) => {
+  const gridTicks = [0, 1 / 3, 2 / 3, 1].map((t) => {
     const val = minV + (maxV - minV) * (1 - t);
     const y = PAD.top + innerH * t;
     return { y, label: formatManAxis(val) };
@@ -152,15 +159,15 @@ export function renderPerformanceChart(
           ${gridTicks
             .map(
               (g) => `
-            <line x1="${PAD.left}" y1="${g.y.toFixed(1)}" x2="${W - PAD.right}" y2="${g.y.toFixed(1)}" stroke="rgba(120,102,152,0.14)" stroke-width="1" />
-            <text x="${PAD.left - 6}" y="${(g.y + 3.5).toFixed(1)}" text-anchor="end" fill="#5D5472" font-size="10.5" font-weight="700" font-family="Plus Jakarta Sans, Zen Maru Gothic, sans-serif">${escapeHtml(g.label)}</text>
+            <line x1="${PAD.left}" y1="${g.y.toFixed(1)}" x2="${W - PAD.right}" y2="${g.y.toFixed(1)}" stroke="rgba(15,23,42,0.08)" stroke-width="1" />
+            <text x="${PAD.left - 6}" y="${(g.y + 3.5).toFixed(1)}" text-anchor="end" fill="#475569" font-size="10.5" font-weight="700" font-family="Plus Jakarta Sans, Zen Maru Gothic, sans-serif">${escapeHtml(g.label)}</text>
           `
             )
             .join('')}
 
           ${
             showBaseline
-              ? `<line x1="${PAD.left}" y1="${baseY.toFixed(1)}" x2="${W - PAD.right}" y2="${baseY.toFixed(1)}" stroke="rgba(93,84,114,0.45)" stroke-width="1" stroke-dasharray="4 4" />`
+              ? `<line x1="${PAD.left}" y1="${baseY.toFixed(1)}" x2="${W - PAD.right}" y2="${baseY.toFixed(1)}" stroke="rgba(15,23,42,0.30)" stroke-width="1" stroke-dasharray="4 4" />`
               : ''
           }
 
@@ -172,7 +179,7 @@ export function renderPerformanceChart(
           ${eventCircles}
 
           <g id="chart-crosshair">
-            <line id="ch-line" x1="${xAt(lastIdx).toFixed(1)}" y1="${PAD.top}" x2="${xAt(lastIdx).toFixed(1)}" y2="${bottomY}" stroke="rgba(77,68,99,0.35)" stroke-width="1" stroke-dasharray="3 3" />
+            <line id="ch-line" x1="${xAt(lastIdx).toFixed(1)}" y1="${PAD.top}" x2="${xAt(lastIdx).toFixed(1)}" y2="${bottomY}" stroke="rgba(15,23,42,0.28)" stroke-width="1" stroke-dasharray="3 3" />
             <circle id="ch-rico" cx="${xAt(lastIdx).toFixed(1)}" cy="${ricoPts[lastIdx]?.y.toFixed(1) || 0}" r="4.5" fill="#DB2777" stroke="#FFFFFF" stroke-width="2" />
             <circle id="ch-sogo" cx="${xAt(lastIdx).toFixed(1)}" cy="${sogoPts[lastIdx]?.y.toFixed(1) || 0}" r="4.5" fill="#0284C7" stroke="#FFFFFF" stroke-width="2" />
           </g>
@@ -180,7 +187,7 @@ export function renderPerformanceChart(
           ${xIndices
             .map((idx, pos) => {
               const anchor = pos === 0 ? 'start' : pos === xIndices.length - 1 ? 'end' : 'middle';
-              return `<text x="${xAt(idx).toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" fill="#5D5472" font-size="10.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(formatShortDate(series[idx]?.date))}</text>`;
+              return `<text x="${xAt(idx).toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" fill="#475569" font-size="10.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(formatShortDate(series[idx]?.date))}</text>`;
             })
             .join('')}
         </svg>
@@ -297,7 +304,14 @@ export function renderPerformanceChart(
       const who = ev.playerId === 'sogo' ? 'Sogo' : 'Rico';
       const weekendNote = ev.date && pt.date && ev.date !== pt.date ? '（週末約定・直近終値反映）' : '';
       const extra = pt.events.length > 1 ? `（ほか${pt.events.length - 1}件）` : '';
-      eventNoteEl.textContent = `${who} が ${ev.name} を${formatSideJa(ev.side)}${weekendNote}${extra}`;
+      const sideUpper = String(ev.side || 'BUY').toUpperCase();
+      let actionDesc = `${who} が ${ev.name} を${formatSideJa(sideUpper)}`;
+      if (sideUpper === 'DIVIDEND') {
+        actionDesc = `${who} が ${ev.name} の配当を受取`;
+      } else if (sideUpper === 'SPLIT') {
+        actionDesc = `${who} の ${ev.name} が株式分割`;
+      }
+      eventNoteEl.textContent = `${actionDesc}${weekendNote}${extra}`;
     } else {
       eventNoteEl.textContent = '指でなぞると日別の差額が見れます';
     }
@@ -339,8 +353,11 @@ export function renderPerformanceChart(
     },
     { passive: true }
   );
-  svgEl.addEventListener('pointerleave', () => {
-    updateReadout(lastIdx, false);
+  svgEl.addEventListener('pointerleave', (e) => {
+    // On desktop mouse, leaving the chart resets to range summary; on touch, keep the selected date pinned until user taps (戻す)
+    if (!e.pointerType || e.pointerType === 'mouse') {
+      updateReadout(lastIdx, false);
+    }
   });
   svgEl.addEventListener('pointercancel', () => {
     updateReadout(lastIdx, false);

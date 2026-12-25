@@ -691,6 +691,8 @@ class TestAccountingEngine(unittest.TestCase):
 
         sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
         self.assertIn(f"stock-battle-v{ver}", sw_txt)
+        cfg_txt = (ROOT / "assets" / "js" / "config.js").read_text(encoding="utf-8")
+        self.assertIn(f"appVersion: {ver},", cfg_txt)
         shell_block = sw_txt.split("SHELL_ASSETS = [")[1].split("];")[0]
         for m in re.finditer(r"'([^']+)'", shell_block):
             entry = m.group(1)
@@ -723,13 +725,67 @@ class TestAccountingEngine(unittest.TestCase):
             self.assertEqual(warns, [])
 
             doc = make_battle_doc(start_date="2027-01-01", end_date="2027-03-31", trades=[])
-            dash = engine.compute_dashboard(doc, [], prices, usdjpy, is_demo=False, eval_date="2026-12-22")
+            dash = engine.compute_dashboard(
+                doc, [], prices, usdjpy, is_demo=False, as_of_map={"USDJPY=X": "2026-12-22"}, eval_date="2026-12-22"
+            )
             self.assertEqual(dash["meta"]["activeTradesCount"], 0)
-            self.assertEqual(dash["meta"]["daysElapsed"], 1)
-            self.assertEqual(dash["meta"]["daysRemaining"], 89)
+            self.assertTrue(dash["meta"]["isPreSeason"])
+            self.assertEqual(dash["meta"]["daysUntilStart"], 10)
+            self.assertEqual(dash["meta"]["daysElapsed"], 0)
+            self.assertEqual(dash["meta"]["daysRemaining"], 90)
+            self.assertEqual(dash["meta"]["asOfDate"], "2026-12-22")
+            self.assertIsNone(dash["meta"]["priceSources"]["jpStockAsOf"])
+            self.assertIsNone(dash["meta"]["priceSources"]["usStockAsOf"])
             self.assertFalse(dash["meta"]["isFinished"])
             self.assertEqual(dash["players"]["sogo"]["totalEquityJpy"], 100000)
             self.assertEqual(dash["players"]["rico"]["totalEquityJpy"], 100000)
+
+    def test_34_live_final_day_not_premature_and_holiday_gap_and_tse_new_codes(self):
+        self.assertEqual(engine.normalize_ticker("298A", "JP_STOCK", "JPY"), "298A.T")
+        self.assertEqual(engine.normalize_ticker("1A0A", "JP_STOCK", "JPY"), "1A0A.T")
+
+        doc = make_battle_doc(
+            start_date="2027-03-30",
+            end_date="2027-03-31",
+            trades=[
+                {"id": "t1", "seq": 1, "playerId": "sogo", "date": "2027-03-30", "side": "BUY", "assetType": "JP_STOCK", "ticker": "7203.T", "name": "トヨタ", "shares": 10, "price": 2000, "currency": "JPY"},
+            ],
+        )
+        dates = pd.bdate_range("2027-03-30", "2027-03-31")
+        prices = pd.DataFrame({"7203.T": [2000.0, 2100.0]}, index=dates)
+        usdjpy = pd.Series([150.0, 150.0], index=dates)
+
+        # On 2027-03-31 itself in live mode, battle is in its final day (daysRemaining=0, isFinished=False)
+        dash_final_day = engine.compute_dashboard(
+            doc, [], prices, usdjpy, is_demo=False,
+            as_of_map={"7203.T": "2027-03-30", "USDJPY=X": "2027-03-31"},
+            eval_date="2027-03-31",
+        )
+        self.assertFalse(dash_final_day["meta"]["isFinished"])
+        self.assertEqual(dash_final_day["meta"]["daysRemaining"], 0)
+        self.assertEqual(dash_final_day["meta"]["priceSources"]["jpStockAsOf"], "2027-03-30")
+        self.assertIsNone(dash_final_day["meta"]["priceSources"]["usStockAsOf"])
+
+        # On 2027-04-01 in live mode (after US close), battle finalizes
+        dash_settled = engine.compute_dashboard(
+            doc, [], prices, usdjpy, is_demo=False,
+            as_of_map={"7203.T": "2027-03-31", "USDJPY=X": "2027-03-31"},
+            eval_date="2027-04-01",
+        )
+        self.assertTrue(dash_settled["meta"]["isFinished"])
+        self.assertEqual(dash_settled["meta"]["daysRemaining"], 0)
+
+        # 5-day New Year's gap (Dec 30 -> Jan 4) must NOT trigger false stale warning, while 8-day gap DOES
+        ny_dates = pd.DatetimeIndex([pd.Timestamp("2027-01-01"), pd.Timestamp("2027-01-04")])
+        full_ny = pd.date_range("2026-12-20", "2027-01-04", freq="D")
+        live_ny = pd.Series([2800.0], index=pd.DatetimeIndex([pd.Timestamp("2026-12-30")]))
+        _, _, _, flag_5d = engine.resolve_market_series_from_cache("7203.T", ny_dates, full_ny, live_ny, None)
+        self.assertIsNone(flag_5d)
+
+        stale_dates = pd.DatetimeIndex([pd.Timestamp("2027-01-08")])
+        full_stale = pd.date_range("2026-12-20", "2027-01-08", freq="D")
+        _, _, _, flag_9d = engine.resolve_market_series_from_cache("7203.T", stale_dates, full_stale, live_ny, None)
+        self.assertEqual(flag_9d, "stale")
 
 
 if __name__ == "__main__":

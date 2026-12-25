@@ -1,14 +1,14 @@
-import { renderArenaHeader } from './components/arenaHeader.js?v=6';
-import { renderPerformanceChart } from './components/performanceChart.js?v=6';
-import { renderPortfolioSection } from './components/portfolioSection.js?v=6';
-import { renderActivityFeed } from './components/activityFeed.js?v=6';
-import { renderGuideModal } from './components/guideModal.js?v=6';
-import { escapeHtml, formatShortDate, formatUpdatedFriendly } from './format.js?v=6';
+import { renderArenaHeader } from './components/arenaHeader.js?v=8';
+import { renderPerformanceChart } from './components/performanceChart.js?v=8';
+import { renderPortfolioSection } from './components/portfolioSection.js?v=8';
+import { renderActivityFeed } from './components/activityFeed.js?v=8';
+import { renderGuideModal } from './components/guideModal.js?v=8';
+import { escapeHtml, formatShortDate, formatUpdatedFriendly } from './format.js?v=8';
 import {
   fetchDashboard,
   loadViewerRole,
   saveViewerRole,
-} from './store.js?v=6';
+} from './store.js?v=8';
 
 const params = new URLSearchParams(window.location.search);
 
@@ -30,9 +30,9 @@ const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
 const toastRoot = document.getElementById('toast-root');
 
-function showToast(message) {
+function showToast(message, tone = 'ok') {
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = tone && tone !== 'ok' ? `toast toast--${tone}` : 'toast';
   el.textContent = message;
   toastRoot.appendChild(el);
   setTimeout(() => el.remove(), 3400);
@@ -45,6 +45,20 @@ function resolveDefaultTabPlayer(data) {
   return data.scoreboard.leaderId || 'sogo';
 }
 
+function applyViewerRole(role, announce = true) {
+  const prevRole = state.viewerRole;
+  state.viewerRole = role;
+  saveViewerRole(role);
+  if (role === 'sogo' || role === 'rico') {
+    state.activePlayerId = role;
+  }
+  renderShell();
+  if (announce && role !== prevRole) {
+    const roleLabel = role === 'sogo' ? 'Sogo' : role === 'rico' ? 'Rico' : '観戦';
+    showToast(`${roleLabel}モードに設定しました`);
+  }
+}
+
 function renderShell() {
   if (!state.dashboard) return;
 
@@ -53,22 +67,43 @@ function renderShell() {
   }
 
   const meta = state.dashboard.meta || {};
+  const activeCount = meta.activeTradesCount ?? (state.dashboard.recentTrades || []).length;
+  const hasReports = (state.dashboard.reports || []).length > 0;
+  const isDayZeroClean = activeCount === 0 && !hasReports;
+
   const myPlayerBadge =
     state.viewerRole === 'sogo' || state.viewerRole === 'rico' ? state.viewerRole : null;
 
+  const footerStatus = meta.isPreSeason
+    ? `開幕待機中（為替 ${escapeHtml(formatShortDate(meta.asOfDate || meta.startDate))} ・ 更新 ${escapeHtml(formatUpdatedFriendly(meta.updatedAt))}）`
+    : meta.asOfDate
+      ? `${escapeHtml(formatShortDate(meta.asOfDate))}${meta.isFinished ? '最終確定' : '終値時点'}（更新 ${escapeHtml(formatUpdatedFriendly(meta.updatedAt))}）`
+      : '待機中';
+
   appEl.innerHTML = `
     <div id="arena-root"></div>
-    <div id="chart-root"></div>
-    <div id="portfolio-root"></div>
-    <div id="feed-root"></div>
+    ${
+      isDayZeroClean
+        ? ''
+        : `
+      <div id="chart-root"></div>
+      <div id="portfolio-root"></div>
+      <div id="feed-root"></div>
+    `
+    }
     <footer class="app-footer" id="app-footer">
-      Sogo vs Rico ・ ${meta.asOfDate ? `${escapeHtml(formatShortDate(meta.asOfDate))}終値時点` : '待機中'}（更新 ${escapeHtml(formatUpdatedFriendly(meta.updatedAt))}）
+      Sogo vs Rico ・ ${footerStatus}
     </footer>
   `;
 
   renderArenaHeader(document.getElementById('arena-root'), state.dashboard, {
     myPlayerId: myPlayerBadge,
+    viewerRole: state.viewerRole,
     onSelectPlayer: (pid) => {
+      if (isDayZeroClean) {
+        applyViewerRole(pid, true);
+        return;
+      }
       state.activePlayerId = pid;
       renderPortfolioOnly();
       document.getElementById('portfolio-root')?.scrollIntoView({
@@ -76,13 +111,16 @@ function renderShell() {
         block: 'start',
       });
     },
-    onOpenGuide: openGuideModal,
+    onQuickRole: (role) => applyViewerRole(role, true),
+    onOpenGuide: () => openGuideModal(false),
     onReload: () => refreshDashboard(true, true),
   });
 
-  renderChartOnly();
-  renderPortfolioOnly();
-  renderFeedOnly();
+  if (!isDayZeroClean) {
+    renderChartOnly();
+    renderPortfolioOnly();
+    renderFeedOnly();
+  }
 
   document.getElementById('app-footer')?.addEventListener('click', () => {
     state.footerTapCount += 1;
@@ -143,21 +181,18 @@ function renderFeedOnly() {
   });
 }
 
-function openGuideModal() {
+function openGuideModal(skipAnimation = false) {
   if (!state.dashboard) return;
   state.isGuideOpen = true;
+  document.body.style.overflow = 'hidden';
   renderGuideModal(modalRoot, {
     data: state.dashboard,
     viewerRole: state.viewerRole,
     showDebugInfo: state.showDebugInfo,
+    skipAnimation,
     onChangeRole: (role) => {
-      state.viewerRole = role;
-      saveViewerRole(role);
-      if (role === 'sogo' || role === 'rico') {
-        state.activePlayerId = role;
-      }
-      renderShell();
-      openGuideModal();
+      applyViewerRole(role, true);
+      openGuideModal(true);
     },
     onClose: closeModal,
   });
@@ -165,6 +200,7 @@ function openGuideModal() {
 
 function closeModal() {
   state.isGuideOpen = false;
+  document.body.style.overflow = '';
   modalRoot.innerHTML = '';
 }
 
@@ -182,10 +218,14 @@ async function refreshDashboard(force = false, showSuccessToast = false) {
     state.dashboard = await fetchDashboard();
     renderShell();
     if (state.isGuideOpen) {
-      openGuideModal();
+      openGuideModal(true);
     }
-    if (showSuccessToast && !state.dashboard?.meta?.isOfflineCache) {
-      showToast('最新データに更新しました');
+    if (showSuccessToast) {
+      if (state.dashboard?.meta?.isOfflineCache) {
+        showToast('オフラインのため保存済みデータを表示しています', 'warn');
+      } else {
+        showToast('最新データに更新しました', 'ok');
+      }
     }
   } catch (err) {
     if (!state.dashboard) {
@@ -198,7 +238,7 @@ async function refreshDashboard(force = false, showSuccessToast = false) {
       `;
       document.getElementById('btn-retry-boot')?.addEventListener('click', () => refreshDashboard(true, false));
     } else if (force) {
-      showToast('更新データを取得できませんでした');
+      showToast('更新データを取得できませんでした', 'error');
     }
   } finally {
     document.getElementById('btn-refresh-top')?.classList.remove('is-spinning');

@@ -1,20 +1,20 @@
-const CACHE_NAME = 'stock-battle-v6';
+const CACHE_NAME = 'stock-battle-v8';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/css/styles.css?v=6',
-  './assets/js/app.js?v=6',
-  './assets/js/config.js?v=6',
-  './assets/js/format.js?v=6',
-  './assets/js/store.js?v=6',
-  './assets/js/components/arenaHeader.js?v=6',
-  './assets/js/components/performanceChart.js?v=6',
-  './assets/js/components/portfolioSection.js?v=6',
-  './assets/js/components/activityFeed.js?v=6',
-  './assets/js/components/guideModal.js?v=6',
-  './assets/js/components/mascots.js?v=6',
-  './assets/js/components/icons.js?v=6',
+  './assets/css/styles.css?v=8',
+  './assets/js/app.js?v=8',
+  './assets/js/config.js?v=8',
+  './assets/js/format.js?v=8',
+  './assets/js/store.js?v=8',
+  './assets/js/components/arenaHeader.js?v=8',
+  './assets/js/components/performanceChart.js?v=8',
+  './assets/js/components/portfolioSection.js?v=8',
+  './assets/js/components/activityFeed.js?v=8',
+  './assets/js/components/guideModal.js?v=8',
+  './assets/js/components/mascots.js?v=8',
+  './assets/js/components/icons.js?v=8',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
@@ -90,7 +90,18 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(async () => {
         const cached = await caches.match(isDashboard ? './data/dashboard.json' : req);
-        if (cached) return cached;
+        if (cached) {
+          if (isDashboard) {
+            const headers = new Headers(cached.headers);
+            headers.set('X-Stock-Battle-Offline', '1');
+            return new Response(cached.body, {
+              status: cached.status,
+              statusText: cached.statusText,
+              headers,
+            });
+          }
+          return cached;
+        }
         if (req.mode === 'navigate') {
           const fallback = await caches.match('./index.html');
           if (fallback) return fallback;

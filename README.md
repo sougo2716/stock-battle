@@ -25,7 +25,7 @@
 ビルド不要の静的 ES Modules + CSS 構成のため、Pythonだけで動作確認できます。
 
 ```powershell
-# 1) 会計エンジンの単体テスト（33件）＆台帳整合性チェックを実行
+# 1) 会計エンジンの単体テスト（34件）＆台帳整合性チェックを実行
 python -m unittest discover -s tests -v
 python scripts/update_prices.py --check-ledger
 
