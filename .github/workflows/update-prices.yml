@@ -16,6 +16,8 @@ on:
     branches:
       - main
     paths:
+      - '.github/workflows/update-prices.yml'
+      - '.github/workflows/weekly-report.yml'
       - 'data/trades.json'
       - 'data/reports.json'
       - 'scripts/update_prices.py'
@@ -38,9 +40,14 @@ concurrency:
 jobs:
   update-dashboard:
     runs-on: ubuntu-latest
+    outputs:
+      publish_sha: ${{ steps.snapshot.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # A previous run may have pushed while this one waited in the queue.
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -90,6 +97,11 @@ jobs:
             git push
           fi
 
+      # Record HEAD after any rebase, including runs with no new commit.
+      - name: Record dashboard revision
+        id: snapshot
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   deploy-pages:
     needs: update-dashboard
     if: github.event_name != 'pull_request' && vars.DISABLE_PAGES != 'true'
@@ -98,15 +110,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout latest main
+      - name: Check out the exact dashboard revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.update-dashboard.outputs.publish_sha }}
+          persist-credentials: false
 
       - name: Stage public files into _site
+        env:
+          PUBLISH_SHA: ${{ needs.update-dashboard.outputs.publish_sha }}
         run: |
+          test "$(git rev-parse HEAD)" = "$PUBLISH_SHA"
           mkdir -p _site/data
           cp index.html manifest.webmanifest robots.txt sw.js _site/
           cp -r assets _site/assets
           cp data/dashboard.json _site/data/dashboard.json
+          sha256sum _site/data/dashboard.json
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
