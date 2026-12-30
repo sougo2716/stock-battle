@@ -1,0 +1,535 @@
+{
+  "meta": {
+    "schemaVersion": 3,
+    "ledgerVersion": "1ac03960b41f",
+    "title": "SOGO vs RICO",
+    "subtitle": "¥100,000 STOCK BATTLE",
+    "startDate": "2027-01-01",
+    "endDate": "2027-03-31",
+    "seasonRules": "",
+    "asOfDate": "2027-01-12",
+    "updatedAt": "2026-12-30T10:44:50+09:00",
+    "initialCapitalJpy": 100000,
+    "mode": "demo",
+    "usdjpy": 150.0,
+    "usdjpyChange": 0.0,
+    "usdjpyChangePct": 0.0,
+    "daysElapsed": 12,
+    "daysRemaining": 78,
+    "daysUntilStart": 0,
+    "isPreSeason": false,
+    "isFinished": false,
+    "activeTradesCount": 8,
+    "priceSources": {
+      "jpStockAsOf": null,
+      "usStockAsOf": null,
+      "fxAsOf": "2027-01-12"
+    },
+    "warnings": []
+  },
+  "scoreboard": {
+    "leaderId": "sogo",
+    "trailerId": "rico",
+    "isTie": false,
+    "leadAmountJpy": 9150,
+    "toOvertakeJpy": 9151,
+    "leadReturnPct": 9.15,
+    "leadChangesCount": 0,
+    "spreadChangeJpy": 1300,
+    "dailyHeadline": "Sogo がリードを ¥1,300 広げた！",
+    "dailyMover": {
+      "playerId": "sogo",
+      "ticker": "7203.T",
+      "name": "仮想トヨタ",
+      "dayChangeJpy": 1300
+    }
+  },
+  "players": {
+    "sogo": {
+      "id": "sogo",
+      "name": "Sogo",
+      "color": "#0EA5E9",
+      "style": "",
+      "totalEquityJpy": 110950,
+      "cashJpy": 59950,
+      "stockValueJpy": 51000,
+      "cashRatioPct": 54.0,
+      "totalPnlJpy": 10950,
+      "totalReturnPct": 10.95,
+      "dayChangeJpy": 1750,
+      "dayChangePct": 1.6,
+      "unrealizedPnlJpy": 9183,
+      "realizedPnlJpy": 1667,
+      "dividendsJpy": 100,
+      "allocationJpy": {
+        "JP_STOCK": 35100,
+        "US_STOCK": 15900,
+        "ETF": 0,
+        "CASH": 59950
+      },
+      "allocationPct": {
+        "JP_STOCK": 31.6,
+        "US_STOCK": 14.3,
+        "ETF": 0.0,
+        "CASH": 54.0
+      },
+      "holdings": [
+        {
+          "ticker": "7203.T",
+          "name": "仮想トヨタ",
+          "assetType": "JP_STOCK",
+          "currency": "JPY",
+          "shares": 13.0,
+          "avgCostNative": 2062.82,
+          "avgCostJpy": 2062.8,
+          "currentPriceNative": 2700.0,
+          "marketValueJpy": 35100,
+          "costBasisJpy": 26817,
+          "unrealizedPnlJpy": 8283,
+          "unrealizedPnlPct": 30.89,
+          "dayChangeJpy": 1300,
+          "weekChangeJpy": 7950,
+          "fxPnlJpy": 0,
+          "realizedPnlJpy": 1667,
+          "dividendsJpy": 100,
+          "firstBuyDate": "2027-01-04",
+          "lastTradeDate": "2027-01-11",
+          "thesis": "<script>TEST</script>",
+          "weightPct": 31.6
+        },
+        {
+          "ticker": "AAPL",
+          "name": "仮想Apple",
+          "assetType": "US_STOCK",
+          "currency": "USD",
+          "shares": 1.0,
+          "avgCostNative": 100.0,
+          "avgCostJpy": 15000.0,
+          "currentPriceNative": 106.0,
+          "marketValueJpy": 15900,
+          "costBasisJpy": 15000,
+          "unrealizedPnlJpy": 900,
+          "unrealizedPnlPct": 6.0,
+          "dayChangeJpy": 450,
+          "weekChangeJpy": 900,
+          "fxPnlJpy": 0,
+          "realizedPnlJpy": 0,
+          "dividendsJpy": 0,
+          "firstBuyDate": "2027-01-08",
+          "lastTradeDate": "2027-01-08",
+          "thesis": "",
+          "weightPct": 14.3
+        }
+      ]
+    },
+    "rico": {
+      "id": "rico",
+      "name": "Rico",
+      "color": "#EC4899",
+      "style": "",
+      "totalEquityJpy": 101800,
+      "cashJpy": 80600,
+      "stockValueJpy": 21200,
+      "cashRatioPct": 79.2,
+      "totalPnlJpy": 1800,
+      "totalReturnPct": 1.8,
+      "dayChangeJpy": 450,
+      "dayChangePct": 0.44,
+      "unrealizedPnlJpy": 1800,
+      "realizedPnlJpy": 0,
+      "dividendsJpy": 0,
+      "allocationJpy": {
+        "JP_STOCK": 21200,
+        "US_STOCK": 0,
+        "ETF": 0,
+        "CASH": 80600
+      },
+      "allocationPct": {
+        "JP_STOCK": 20.8,
+        "US_STOCK": 0.0,
+        "ETF": 0.0,
+        "CASH": 79.2
+      },
+      "holdings": [
+        {
+          "ticker": "6758.T",
+          "name": "仮想ソニー",
+          "assetType": "JP_STOCK",
+          "currency": "JPY",
+          "shares": 10.0,
+          "avgCostNative": 1400.0,
+          "avgCostJpy": 1400.0,
+          "currentPriceNative": 1550.0,
+          "marketValueJpy": 15500,
+          "costBasisJpy": 14000,
+          "unrealizedPnlJpy": 1500,
+          "unrealizedPnlPct": 10.71,
+          "dayChangeJpy": 300,
+          "weekChangeJpy": 1300,
+          "fxPnlJpy": 0,
+          "realizedPnlJpy": 0,
+          "dividendsJpy": 0,
+          "firstBuyDate": "2027-01-04",
+          "lastTradeDate": "2027-01-04",
+          "thesis": "",
+          "weightPct": 15.2
+        },
+        {
+          "ticker": "9984.T",
+          "name": "仮想銘柄B",
+          "assetType": "JP_STOCK",
+          "currency": "JPY",
+          "shares": 3.0,
+          "avgCostNative": 1800.0,
+          "avgCostJpy": 1800.0,
+          "currentPriceNative": 1900.0,
+          "marketValueJpy": 5700,
+          "costBasisJpy": 5400,
+          "unrealizedPnlJpy": 300,
+          "unrealizedPnlPct": 5.56,
+          "dayChangeJpy": 150,
+          "weekChangeJpy": 300,
+          "fxPnlJpy": 0,
+          "realizedPnlJpy": 0,
+          "dividendsJpy": 0,
+          "firstBuyDate": "2027-01-08",
+          "lastTradeDate": "2027-01-08",
+          "thesis": "",
+          "weightPct": 5.6
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "date": "2027-01-04",
+      "sogoEquity": 100000,
+      "ricoEquity": 100000,
+      "sogoReturnPct": 0.0,
+      "ricoReturnPct": 0.0,
+      "spreadJpy": 0,
+      "usdjpy": 150.0,
+      "events": [
+        {
+          "id": "a1",
+          "playerId": "sogo",
+          "side": "BUY",
+          "ticker": "7203.T",
+          "name": "仮想トヨタ",
+          "date": "2027-01-04",
+          "settledOn": "2027-01-04"
+        },
+        {
+          "id": "b1",
+          "playerId": "rico",
+          "side": "BUY",
+          "ticker": "6758.T",
+          "name": "仮想ソニー",
+          "date": "2027-01-04",
+          "settledOn": "2027-01-04"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-05",
+      "sogoEquity": 102000,
+      "ricoEquity": 100200,
+      "sogoReturnPct": 2.0,
+      "ricoReturnPct": 0.2,
+      "spreadJpy": 1800,
+      "usdjpy": 150.0,
+      "events": [
+        {
+          "id": "a2",
+          "playerId": "sogo",
+          "side": "BUY",
+          "ticker": "7203.T",
+          "name": "仮想トヨタ",
+          "date": "2027-01-05",
+          "settledOn": "2027-01-05"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-06",
+      "sogoEquity": 105000,
+      "ricoEquity": 100300,
+      "sogoReturnPct": 5.0,
+      "ricoReturnPct": 0.3,
+      "spreadJpy": 4700,
+      "usdjpy": 150.0,
+      "events": [
+        {
+          "id": "a3",
+          "playerId": "sogo",
+          "side": "SELL",
+          "ticker": "7203.T",
+          "name": "仮想トヨタ",
+          "date": "2027-01-06",
+          "settledOn": "2027-01-06"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-07",
+      "sogoEquity": 104100,
+      "ricoEquity": 100500,
+      "sogoReturnPct": 4.1,
+      "ricoReturnPct": 0.5,
+      "spreadJpy": 3600,
+      "usdjpy": 150.0,
+      "events": [
+        {
+          "id": "a4",
+          "playerId": "sogo",
+          "side": "DIVIDEND",
+          "ticker": "7203.T",
+          "name": "仮想トヨタ",
+          "date": "2027-01-07",
+          "settledOn": "2027-01-07"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-08",
+      "sogoEquity": 106100,
+      "ricoEquity": 101000,
+      "sogoReturnPct": 6.1,
+      "ricoReturnPct": 1.0,
+      "spreadJpy": 5100,
+      "usdjpy": 150.0,
+      "events": [
+        {
+          "id": "a5",
+          "playerId": "sogo",
+          "side": "BUY",
+          "ticker": "AAPL",
+          "name": "仮想Apple",
+          "date": "2027-01-08",
+          "settledOn": "2027-01-08"
+        },
+        {
+          "id": "b2",
+          "playerId": "rico",
+          "side": "BUY",
+          "ticker": "9984.T",
+          "name": "仮想銘柄B",
+          "date": "2027-01-08",
+          "settledOn": "2027-01-08"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-11",
+      "sogoEquity": 109200,
+      "ricoEquity": 101350,
+      "sogoReturnPct": 9.2,
+      "ricoReturnPct": 1.35,
+      "spreadJpy": 7850,
+      "usdjpy": 150.0,
+      "events": [
+        {
+          "id": "a6",
+          "playerId": "sogo",
+          "side": "BUY",
+          "ticker": "7203.T",
+          "name": "仮想トヨタ",
+          "date": "2027-01-11",
+          "settledOn": "2027-01-11"
+        }
+      ]
+    },
+    {
+      "date": "2027-01-12",
+      "sogoEquity": 110950,
+      "ricoEquity": 101800,
+      "sogoReturnPct": 10.95,
+      "ricoReturnPct": 1.8,
+      "spreadJpy": 9150,
+      "usdjpy": 150.0,
+      "events": []
+    }
+  ],
+  "recentTrades": [
+    {
+      "id": "a6",
+      "seq": 8,
+      "playerId": "sogo",
+      "date": "2027-01-11",
+      "side": "BUY",
+      "assetType": "JP_STOCK",
+      "ticker": "7203.T",
+      "name": "仮想トヨタ",
+      "shares": 3.0,
+      "price": 2050.0,
+      "currency": "JPY",
+      "thesis": "<script>TEST</script>",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "totalJpy": 6150
+    },
+    {
+      "id": "b2",
+      "seq": 7,
+      "playerId": "rico",
+      "date": "2027-01-08",
+      "side": "BUY",
+      "assetType": "JP_STOCK",
+      "ticker": "9984.T",
+      "name": "仮想銘柄B",
+      "shares": 3.0,
+      "price": 1800.0,
+      "currency": "JPY",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "thesis": "",
+      "totalJpy": 5400
+    },
+    {
+      "id": "a5",
+      "seq": 6,
+      "playerId": "sogo",
+      "date": "2027-01-08",
+      "side": "BUY",
+      "assetType": "US_STOCK",
+      "ticker": "AAPL",
+      "name": "仮想Apple",
+      "shares": 1.0,
+      "price": 100.0,
+      "currency": "USD",
+      "fxRate": 150.0,
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "thesis": "",
+      "totalJpy": 15000
+    },
+    {
+      "id": "a4",
+      "seq": 5,
+      "playerId": "sogo",
+      "date": "2027-01-07",
+      "side": "DIVIDEND",
+      "assetType": "JP_STOCK",
+      "ticker": "7203.T",
+      "name": "仮想トヨタ",
+      "shares": 10.0,
+      "price": 10.0,
+      "amountJpy": 100.0,
+      "currency": "JPY",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "thesis": "",
+      "totalJpy": 100
+    },
+    {
+      "id": "a3",
+      "seq": 4,
+      "playerId": "sogo",
+      "date": "2027-01-06",
+      "side": "SELL",
+      "assetType": "JP_STOCK",
+      "ticker": "7203.T",
+      "name": "仮想トヨタ",
+      "shares": 5.0,
+      "price": 2400.0,
+      "currency": "JPY",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "thesis": "",
+      "totalJpy": 12000
+    },
+    {
+      "id": "a2",
+      "seq": 3,
+      "playerId": "sogo",
+      "date": "2027-01-05",
+      "side": "BUY",
+      "assetType": "JP_STOCK",
+      "ticker": "7203.T",
+      "name": "仮想トヨタ",
+      "shares": 5.0,
+      "price": 2200.0,
+      "currency": "JPY",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "thesis": "",
+      "totalJpy": 11000
+    },
+    {
+      "id": "b1",
+      "seq": 2,
+      "playerId": "rico",
+      "date": "2027-01-04",
+      "side": "BUY",
+      "assetType": "JP_STOCK",
+      "ticker": "6758.T",
+      "name": "仮想ソニー",
+      "shares": 10.0,
+      "price": 1400.0,
+      "currency": "JPY",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "thesis": "",
+      "totalJpy": 14000
+    },
+    {
+      "id": "a1",
+      "seq": 1,
+      "playerId": "sogo",
+      "date": "2027-01-04",
+      "side": "BUY",
+      "assetType": "JP_STOCK",
+      "ticker": "7203.T",
+      "name": "仮想トヨタ",
+      "shares": 10.0,
+      "price": 2000.0,
+      "currency": "JPY",
+      "thesis": "検証用の銘柄",
+      "status": "ACTIVE",
+      "executedAt": "",
+      "feeJpy": 0.0,
+      "totalJpy": 20000
+    }
+  ],
+  "reports": [
+    {
+      "id": "sim-week",
+      "weekLabel": "WEEK 01 RECAP",
+      "period": "2027-01-04 〜 2027-01-10",
+      "headline": "テスト用の週報",
+      "summary": "これはテスト用の週報です。",
+      "mvpTicker": "7203.T",
+      "mvpPlayerId": "sogo",
+      "leadDeltaJpy": 9150,
+      "generatedAt": "2027-01-12T20:00:00+09:00"
+    }
+  ],
+  "marketSnapshot": {
+    "usdjpy": 150.0,
+    "tickers": {
+      "7203.T": {
+        "price": 2700.0,
+        "prevPrice": 2600.0
+      },
+      "6758.T": {
+        "price": 1550.0,
+        "prevPrice": 1520.0
+      },
+      "9984.T": {
+        "price": 1900.0,
+        "prevPrice": 1850.0
+      },
+      "AAPL": {
+        "price": 106.0,
+        "prevPrice": 103.0
+      }
+    }
+  }
+}
