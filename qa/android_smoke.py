@@ -229,10 +229,10 @@ def install_optional():
 
 
 def chrome_focused():
-    info = shell("dumpsys", "window", "windows", check=False).decode(errors="replace")
-    focus = next((line.strip() for line in info.splitlines() if "mCurrentFocus=" in line), "")
-    print("FOCUS:", focus, flush=True)
-    return "com.android.chrome" in focus
+    tree = ui()
+    top_level_packages = [node.attrib.get("package", "") for node in tree]
+    print("FOCUS PACKAGES:", top_level_packages, flush=True)
+    return "com.android.chrome" in top_level_packages
 
 
 def open_chrome(url):
