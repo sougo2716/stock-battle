@@ -236,12 +236,27 @@ def main():
             screenshot("02-role")
             result("Sogo表示の選択", "PASS", "表示モード選択が閉じた。バッジは画像で確認")
 
+            # Chrome may batch localStorage writes before an abrupt process kill.
+            time.sleep(10)
+            open_url("http://127.0.0.1:8765/")
+            time.sleep(5)
+            wait_text("Sogoを選択")
+            try:
+                wait_missing("あなたの表示を選択", timeout=6)
+                result("別タブでの表示設定保持", "PASS")
+            except AssertionError as exc:
+                result("別タブでの表示設定保持", "FAIL", str(exc))
+            screenshot("02b-role-newtab")
+
             shell("am", "force-stop", "com.android.chrome")
             open_url("http://127.0.0.1:8765/")
             wait_text("Sogoを選択")
-            wait_missing("あなたの表示を選択")
+            try:
+                wait_missing("あなたの表示を選択", timeout=6)
+                result("再起動後の表示設定保持", "PASS")
+            except AssertionError as exc:
+                result("再起動後の表示設定保持", "FAIL", str(exc))
             screenshot("02b-role-reopen")
-            result("再起動後の表示設定保持", "PASS")
 
             tree = ui()
             assert tap_any(tree, ["最新データに更新"]), "refresh button not found"
@@ -268,7 +283,7 @@ def main():
                 result("グラフの期間切替", "PASS")
             else:
                 raise AssertionError("Graph range button was not accessible")
-            tree = scroll_find("持ち株")
+            tree = scroll_find("買った理由")
             assert tap_any(tree, ["仮想トヨタ", "7203"]), "Sogo test holding not visible"
             tree = wait_text("買ったときの値段")
             screenshot("04-holding")
@@ -324,3 +339,5 @@ except Exception as exc:
     (OUT / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     sys.exit(1)
 (OUT / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+if any(r["status"] == "FAIL" for r in results):
+    sys.exit(1)
