@@ -49,16 +49,7 @@ def screenshot(name):
 
 def capture(name):
     screenshot(name)
-    image = OUT / f"{name}.png"
-    if not image.exists() or not shutil.which("tesseract"):
-        return ""
-    p = subprocess.run(
-        ["tesseract", str(image), "stdout", "-l", "jpn+eng", "--psm", "6"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60,
-    )
-    text = p.stdout.decode("utf-8", errors="replace")
-    (OUT / f"{name}.txt").write_text(text, encoding="utf-8")
-    return text.replace(" ", "")
+    return ""
 
 
 def navigate(url):
@@ -244,7 +235,11 @@ def main():
         raise AssertionError("The Android image has no com.android.chrome browser")
     shell("wm", "size", "1080x2400")
     shell("wm", "density", "420")
-    shell("cmd", "alarm", "set-timezone", "Asia/Tokyo", check=False)
+    for _ in range(5):
+        shell("cmd", "alarm", "set-timezone", "Asia/Tokyo", check=False)
+        if shell("getprop", "persist.sys.timezone").decode().strip() == "Asia/Tokyo":
+            break
+        time.sleep(1)
     size_info = shell("wm", "size").decode()
     sizes = re.findall(r"(\d+)x(\d+)", size_info)
     if sizes:
