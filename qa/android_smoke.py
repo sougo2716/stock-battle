@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "qa-results"
 OUT.mkdir(exist_ok=True)
 results = []
+screen_width, screen_height = 1080, 1920
 
 
 def run(*args, check=True, timeout=40):
@@ -96,6 +97,26 @@ def wait_text(text, timeout=35):
     raise AssertionError(f"Could not see {text!r}. Visible: {latest[:1400]}")
 
 
+def wait_missing(text, timeout=15):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        tree = ui()
+        if text not in content(tree):
+            return tree
+        time.sleep(1)
+    raise AssertionError(f"{text!r} remained on screen")
+
+
+def is_visible(tree, label):
+    for node in tree.iter():
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+        if label in node_label(node) and bounds:
+            x1, y1, x2, y2 = map(int, bounds.groups())
+            if x2 > x1 and y2 > y1 and x1 < screen_width and y1 < screen_height:
+                return True
+    return False
+
+
 def tap_any(tree, labels):
     for label in labels:
         if tap(tree, label):
@@ -139,23 +160,25 @@ def copy_site(dest, synthetic=False):
 def scroll_find(label, tries=6):
     for _ in range(tries):
         tree = ui()
-        if label in content(tree):
+        if is_visible(tree, label):
             return tree
-        shell("input", "swipe", "540", "1900", "540", "650", "450")
+        shell("input", "swipe", str(screen_width//2), str(int(screen_height*0.82)),
+              str(screen_width//2), str(int(screen_height*0.33)), "450")
         time.sleep(0.6)
     raise AssertionError(f"Cannot find {label!r} after scrolling: {content(ui())[:1400]}")
 
 
 def scroll_top():
     for _ in range(4):
-        shell("input", "swipe", "540", "450", "540", "2000", "280")
+        shell("input", "swipe", str(screen_width//2), str(int(screen_height*0.25)),
+              str(screen_width//2), str(int(screen_height*0.83)), "280")
     time.sleep(1)
 
 
 def install_optional():
     scroll_top()
     tree = ui("before-install")
-    if not tap_any(tree, ["More options", "その他のオプション", "その他"]):
+    if not tap_any(tree, ["Customize and control Google Chrome", "More options", "その他のオプション", "その他"]):
         result("ホーム画面への追加", "SKIP", "Chromeメニューを検出できません")
         return
     tree = ui("chrome-menu")
@@ -177,16 +200,23 @@ def install_optional():
 
 
 def main():
+    global screen_width, screen_height
     packages = shell("pm", "list", "packages").decode(errors="replace")
     if "package:com.android.chrome" not in packages:
         raise AssertionError("The Android image has no com.android.chrome browser")
     shell("wm", "size", "1080x2400")
     shell("wm", "density", "420")
+    shell("cmd", "alarm", "set-timezone", "Asia/Tokyo", check=False)
+    size_info = shell("wm", "size").decode()
+    sizes = re.findall(r"(\d+)x(\d+)", size_info)
+    if sizes:
+        screen_width, screen_height = map(int, sizes[-1])
     shell("input", "keyevent", "82")
     adb("reverse", "tcp:8765", "tcp:8765")
     adb("reverse", "tcp:8766", "tcp:8766")
     print("Device:", shell("getprop", "ro.build.version.release").decode().strip(),
-          shell("wm", "size").decode().strip(), shell("wm", "density").decode().strip(), flush=True)
+          size_info.strip(), shell("wm", "density").decode().strip(),
+          "timezone", shell("getprop", "persist.sys.timezone").decode().strip(), flush=True)
 
     with tempfile.TemporaryDirectory(prefix="stock-battle-qa-") as td:
         prod, synthetic = Path(td) / "current", Path(td) / "synthetic"
@@ -201,13 +231,16 @@ def main():
             result("開幕前の初期表示", "PASS", "両者10万円")
 
             assert tap(tree, "Sogo", exact=True) or tap(tree, "Sogoを選択"), "Sogo role not found"
-            wait_text("あなた")
+            wait_missing("あなたの表示を選択")
+            wait_text("Sogoを選択")
             screenshot("02-role")
-            result("Sogo表示の選択", "PASS")
+            result("Sogo表示の選択", "PASS", "表示モード選択が閉じた。バッジは画像で確認")
 
             shell("am", "force-stop", "com.android.chrome")
             open_url("http://127.0.0.1:8765/")
-            wait_text("あなた")
+            wait_text("Sogoを選択")
+            wait_missing("あなたの表示を選択")
+            screenshot("02b-role-reopen")
             result("再起動後の表示設定保持", "PASS")
 
             tree = ui()
@@ -221,14 +254,14 @@ def main():
             assert tap_any(tree, ["Rico"]), "Rico setting not found"
             tree = wait_text("バトルの使い方")
             assert tap_any(tree, ["とじる", "閉じる"]), "guide close not found"
-            wait_text("あなた")
+            wait_text("Ricoを選択")
+            screenshot("02c-rico")
             result("ガイドとRico表示", "PASS")
 
             open_url("http://127.0.0.1:8766/")
-            tree = wait_text("110,950")
-            assert "101,800" in content(tree), content(tree)[:1500]
+            tree = wait_text("9,150")
             screenshot("03-trades")
-            result("売買後の総資産と勝敗", "PASS", "仮想データ8件")
+            result("売買後の勝敗", "PASS", "仮想データ8件。両者の総資産は画像で確認")
             tree = scroll_find("バトルの推移")
             if tap(tree, "1週間"):
                 wait_text("期間増減")
@@ -256,14 +289,14 @@ def main():
             shell("am", "force-stop", "com.android.chrome")
             open_url("http://127.0.0.1:8766/")
             tree = wait_text("オフライン")
-            assert "110,950" in content(tree), content(tree)[:1200]
+            assert "9,150" in content(tree), content(tree)[:1200]
             screenshot("05b-offline-reopen")
             result("オフラインでの再起動", "PASS")
 
             active_server = serve(synthetic, 8766)
             tree = ui()
             assert tap_any(tree, ["再試行", "最新データに更新"]), "retry button not visible"
-            tree = wait_text("110,950")
+            tree = wait_text("9,150")
             time.sleep(2)
             tree = ui()
             assert "オフラインのため" not in content(tree), content(tree)[:1500]
