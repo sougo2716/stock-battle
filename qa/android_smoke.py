@@ -48,12 +48,19 @@ def screenshot(name):
 
 
 def ui(name=None):
-    shell("uiautomator", "dump", "/sdcard/stock_battle_ui.xml")
-    data = adb("exec-out", "cat", "/sdcard/stock_battle_ui.xml")
-    root = ET.fromstring(data)
-    if name:
-        (OUT / f"{name}.xml").write_bytes(data)
-    return root
+    last_error = None
+    for _ in range(8):
+        try:
+            shell("uiautomator", "dump", "/sdcard/stock_battle_ui.xml")
+            data = adb("exec-out", "cat", "/sdcard/stock_battle_ui.xml")
+            root = ET.fromstring(data)
+            if name:
+                (OUT / f"{name}.xml").write_bytes(data)
+            return root
+        except (ET.ParseError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            last_error = exc
+            time.sleep(1)
+    raise RuntimeError(f"Could not capture Android UI: {last_error}")
 
 
 def content(root):
