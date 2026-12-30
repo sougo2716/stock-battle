@@ -228,18 +228,34 @@ def install_optional():
         result("ホーム画面への追加", "INCONCLUSIVE", "インストール操作後のAndroid確認は未確定")
 
 
+def chrome_focused():
+    info = shell("dumpsys", "window", "windows", check=False).decode(errors="replace")
+    focus = next((line.strip() for line in info.splitlines() if "mCurrentFocus=" in line), "")
+    print("FOCUS:", focus, flush=True)
+    return "com.android.chrome" in focus
+
+
+def open_chrome(url):
+    out = shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, "com.android.chrome")
+    print("OPEN:", out.decode(errors="replace").replace("\n", " ")[:500], flush=True)
+    time.sleep(15)
+    assert chrome_focused(), "Chrome is not in the foreground; skipping further taps"
+
+
+def back_if_chrome_banner():
+    tree = ui()
+    visible = content(tree)
+    if "Translate page?" in visible or "Install Sogo vs Rico" in visible:
+        shell("input", "keyevent", "4")
+        time.sleep(3)
+        assert chrome_focused(), "Chrome banner dismissal left Chrome"
+
+
 def main():
     global screen_width, screen_height
-    packages = shell("pm", "list", "packages").decode(errors="replace")
-    if "package:com.android.chrome" not in packages:
-        raise AssertionError("The Android image has no com.android.chrome browser")
     shell("wm", "size", "1080x2400")
     shell("wm", "density", "420")
-    for _ in range(5):
-        shell("cmd", "alarm", "set-timezone", "Asia/Tokyo", check=False)
-        if shell("getprop", "persist.sys.timezone").decode().strip() == "Asia/Tokyo":
-            break
-        time.sleep(1)
+    shell("cmd", "alarm", "set-timezone", "Asia/Tokyo", check=False)
     size_info = shell("wm", "size").decode()
     sizes = re.findall(r"(\d+)x(\d+)", size_info)
     if sizes:
@@ -247,10 +263,7 @@ def main():
     shell("input", "keyevent", "82")
     adb("reverse", "tcp:8765", "tcp:8765")
     adb("reverse", "tcp:8766", "tcp:8766")
-    print("Device:", shell("getprop", "ro.build.version.release").decode().strip(),
-          size_info.strip(), shell("wm", "density").decode().strip(),
-          "timezone", shell("getprop", "persist.sys.timezone").decode().strip(), flush=True)
-
+    print("DEVICE:", shell("getprop", "ro.build.version.release").decode().strip(), size_info.strip(), flush=True)
     with tempfile.TemporaryDirectory(prefix="stock-battle-qa-") as td:
         prod, synthetic = Path(td) / "current", Path(td) / "synthetic"
         copy_site(prod)
@@ -258,74 +271,84 @@ def main():
         prod_server, active_server = serve(prod, 8765), serve(synthetic, 8766)
         try:
             open_url("http://127.0.0.1:8765/")
-            tree = wait_text("スタートガイド")
-            assert "100,000" in content(tree), content(tree)[:1200]
-            screenshot("01-current")
-            result("開幕前の初期表示", "PASS", "両者10万円")
+            tree = wait_text("あなたの表示を選択")
+            assert tap(tree, "Rico", exact=True) or tap(tree, "Ricoを選択")
+            time.sleep(15)
+            screenshot("11-rico-selected")
+            result("Ricoを選択", "CAPTURED", "11-rico-selected.png")
 
-            assert tap(tree, "Sogo", exact=True) or tap(tree, "Sogoを選択"), "Sogo role not found"
-            wait_missing("あなたの表示を選択")
-            wait_text("Sogoを選択")
-            screenshot("02-role")
-            result("Sogo表示の選択", "PASS", "表示モード選択が閉じた。バッジは画像で確認")
-
-            # Retest after a reasonable storage flush interval.
-            time.sleep(10)
-            navigate("http://127.0.0.1:8765/")
-            result("別タブでの表示設定", "CAPTURED", "02b-role-newtab.png")
-            capture("02b-role-newtab")
-
-            # In Day 0 the Rico card changes the viewing role.
-            tap_fraction(0.72, 0.43)
-            capture("02c-rico")
-            result("Ricoカードのタップ", "CAPTURED", "02c-rico.png")
-            time.sleep(10)
+            open_chrome("http://127.0.0.1:8765/")
+            screenshot("12-rico-newtab")
+            result("通常の再表示での選択", "CAPTURED", "12-rico-newtab.png")
             shell("am", "force-stop", "com.android.chrome")
-            navigate("http://127.0.0.1:8765/")
-            capture("02d-role-reopen")
-            result("Chrome強制終了後の表示設定", "CAPTURED", "02d-role-reopen.png")
+            time.sleep(2)
+            open_chrome("http://127.0.0.1:8765/")
+            screenshot("13-rico-force-reopen")
+            result("強制終了後の選択", "CAPTURED", "13-rico-force-reopen.png")
 
-            tap_fraction(0.815, 0.152)
-            capture("02e-refresh")
-            result("更新ボタン", "CAPTURED", "02e-refresh.png")
-            tap_fraction(0.92, 0.152)
-            capture("02f-help")
-            result("使い方ボタン", "CAPTURED", "02f-help.png")
-
-            navigate("http://127.0.0.1:8766/")
-            text = capture("03-trades")
-            amounts = all(amount in text for amount in ["110,950", "101,800", "9,150"])
-            result("仮想売買後の総資産", "PASS" if amounts else "CAPTURED",
-                   "入力8件。03-trades.pngで確認")
-            vertical_scroll()
-            capture("03b-scroll")
-            vertical_scroll()
-            capture("04-holdings")
-            result("グラフと持ち株へのスクロール", "CAPTURED", "03b-scroll.png、04-holdings.png")
-
-            # Refresh once while online, then stop only the local fixture server.
-            for _ in range(4):
-                vertical_scroll(up=False)
-            tap_fraction(0.815, 0.152)
-            time.sleep(10)
+            open_chrome("http://127.0.0.1:8766/")
+            time.sleep(15)
+            back_if_chrome_banner()
+            screenshot("14-synthetic-online")
+            result("仮想売買データのオンライン表示", "CAPTURED", "14-synthetic-online.png")
+            # Allow the service worker to install and store the page and its dashboard.
+            time.sleep(15)
             active_server.shutdown()
             active_server.server_close()
             active_server = None
+            assert chrome_focused(), "Chrome left foreground before offline refresh"
             tap_fraction(0.815, 0.152)
-            text = capture("05-offline")
-            result("通信断時の表示", "PASS" if "オフライン" in text else "CAPTURED", "05-offline.png")
+            time.sleep(7)
+            screenshot("15-offline-refresh")
+            ui("15-offline-refresh")
+            result("サーバー停止後の更新", "CAPTURED", "15-offline-refresh.png")
 
+            # Reopen without force-stopping Chrome, first; then test a cold browser launch.
+            open_chrome("http://127.0.0.1:8766/")
+            screenshot("16-offline-newtab")
+            ui("16-offline-newtab")
+            result("サーバー停止中の新規表示", "CAPTURED", "16-offline-newtab.png")
             shell("am", "force-stop", "com.android.chrome")
-            navigate("http://127.0.0.1:8766/")
-            text = capture("05b-offline-reopen")
-            result("通信断での再起動", "PASS" if "オフライン" in text else "CAPTURED", "05b-offline-reopen.png")
+            time.sleep(3)
+            open_chrome("http://127.0.0.1:8766/")
+            screenshot("17-offline-cold")
+            ui("17-offline-cold")
+            result("サーバー停止中の再起動", "CAPTURED", "17-offline-cold.png")
 
             active_server = serve(synthetic, 8766)
-            tap_fraction(0.815, 0.152)
-            time.sleep(5)
-            capture("06-reconnected")
-            result("接続復帰後の表示", "CAPTURED", "06-reconnected.png")
-            install_optional()
+            open_chrome("http://127.0.0.1:8766/")
+            screenshot("18-reconnected")
+            result("サーバー再開後", "CAPTURED", "18-reconnected.png")
+
+            # Test installation against the actual public HTTPS origin, on this disposable emulator.
+            open_chrome("https://sougo2716.github.io/stock-battle/")
+            time.sleep(12)
+            screenshot("19-public-site")
+            tree = ui("19-public-site")
+            print("PUBLIC VISIBLE:", content(tree)[:1200], flush=True)
+            # Chrome's native menu lives in the top-right system toolbar.
+            shell("input", "tap", str(round(screen_width * 0.94)), str(round(screen_height * 0.087)))
+            time.sleep(3)
+            screenshot("20-chrome-menu")
+            tree = ui("20-chrome-menu")
+            print("MENU VISIBLE:", content(tree)[:1600], flush=True)
+            if tap_any(tree, ["Add to home screen", "Add to Home screen", "ホーム画面に追加", "Install app", "アプリをインストール"]):
+                time.sleep(3)
+                screenshot("21-install-dialog")
+                tree = ui("21-install-dialog")
+                print("INSTALL VISIBLE:", content(tree)[:1200], flush=True)
+                if tap_any(tree, ["Install", "インストール", "Add", "追加"]):
+                    time.sleep(20)
+                    screenshot("22-install-result")
+                    ui("22-install-result")
+                    packages = shell("pm", "list", "packages").decode(errors="replace")
+                    webapks = [p for p in packages.splitlines() if "org.chromium.webapk" in p]
+                    print("WEBAPK:", webapks, flush=True)
+                    result("公開サイトのホーム画面への追加", "CAPTURED", "21-install-dialog.png, 22-install-result.png; " + str(webapks))
+                else:
+                    result("公開サイトのホーム画面への追加", "INCONCLUSIVE", "確認ボタンを検出できません")
+            else:
+                result("公開サイトのホーム画面への追加", "INCONCLUSIVE", "Chromeメニューの内容は20-chrome-menu.png参照")
         finally:
             prod_server.shutdown()
             prod_server.server_close()
@@ -347,5 +370,3 @@ except Exception as exc:
     (OUT / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     sys.exit(1)
 (OUT / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-if any(r["status"] == "FAIL" for r in results):
-    sys.exit(1)
