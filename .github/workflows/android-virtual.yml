@@ -21,6 +21,10 @@ jobs:
           else
             echo 'KVM unavailable, using the emulator fallback'
           fi
+      - name: Install screenshot text recognition
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-jpn
       - name: Run Android and Chrome
         uses: reactivecircus/android-emulator-runner@v2
         with:
