@@ -1,20 +1,20 @@
-const CACHE_NAME = 'stock-battle-v8';
+const CACHE_NAME = 'stock-battle-v9';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/css/styles.css?v=8',
-  './assets/js/app.js?v=8',
-  './assets/js/config.js?v=8',
-  './assets/js/format.js?v=8',
-  './assets/js/store.js?v=8',
-  './assets/js/components/arenaHeader.js?v=8',
-  './assets/js/components/performanceChart.js?v=8',
-  './assets/js/components/portfolioSection.js?v=8',
-  './assets/js/components/activityFeed.js?v=8',
-  './assets/js/components/guideModal.js?v=8',
-  './assets/js/components/mascots.js?v=8',
-  './assets/js/components/icons.js?v=8',
+  './assets/css/styles.css?v=9',
+  './assets/js/app.js?v=9',
+  './assets/js/config.js?v=9',
+  './assets/js/format.js?v=9',
+  './assets/js/store.js?v=9',
+  './assets/js/components/arenaHeader.js?v=9',
+  './assets/js/components/performanceChart.js?v=9',
+  './assets/js/components/portfolioSection.js?v=9',
+  './assets/js/components/activityFeed.js?v=9',
+  './assets/js/components/guideModal.js?v=9',
+  './assets/js/components/mascots.js?v=9',
+  './assets/js/components/icons.js?v=9',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
@@ -62,7 +62,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => /^stock-battle-v\d+$/.test(k) && k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -73,8 +73,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/cdn-cgi/')) return;
+  if (!url.href.startsWith(self.registration.scope)) return;
 
   const isDashboard = url.pathname.endsWith('/data/dashboard.json');
 
@@ -89,7 +88,8 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const cached = await caches.match(isDashboard ? './data/dashboard.json' : req);
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(isDashboard ? './data/dashboard.json' : req);
         if (cached) {
           if (isDashboard) {
             const headers = new Headers(cached.headers);
@@ -103,7 +103,7 @@ self.addEventListener('fetch', (event) => {
           return cached;
         }
         if (req.mode === 'navigate') {
-          const fallback = await caches.match('./index.html');
+          const fallback = await cache.match('./index.html');
           if (fallback) return fallback;
         }
         throw new Error('Offline and not cached');

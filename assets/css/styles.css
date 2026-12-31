@@ -160,6 +160,7 @@ body {
 
 .top-header__brand {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -245,6 +246,7 @@ body {
 /* First-Visit One-Tap Role Selector Bar */
 .role-onboard {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -337,6 +339,7 @@ body {
 
 .section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -553,6 +556,7 @@ body {
 
 .arena-card__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
@@ -1128,6 +1132,7 @@ body {
 }
 
 .holding-card__name {
+  overflow-wrap: anywhere;
   font-size: 14.5px;
   font-weight: 800;
   letter-spacing: -0.01em;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise a disposable Android emulator using only local synthetic data."""
+"""Smoke-test the candidate on loopback and launch the public read-only PWA on a disposable Pixel."""
 import json
 import re
 import shutil
@@ -47,28 +47,6 @@ def screenshot(name):
         (OUT / f"{name}.png").write_bytes(data)
 
 
-def capture(name):
-    screenshot(name)
-    return ""
-
-
-def navigate(url):
-    shell("am", "start", "-a", "android.intent.action.VIEW", "-d", url, "com.android.chrome")
-    time.sleep(10)
-
-
-def tap_fraction(x, y):
-    shell("input", "tap", str(round(screen_width * x)), str(round(screen_height * y)))
-    time.sleep(2)
-
-
-def vertical_scroll(up=True):
-    start, end = (0.80, 0.30) if up else (0.27, 0.82)
-    shell("input", "swipe", str(screen_width//2), str(round(screen_height*start)),
-          str(screen_width//2), str(round(screen_height*end)), "450")
-    time.sleep(2)
-
-
 def ui(name=None):
     last_error = None
     for _ in range(8):
@@ -114,38 +92,6 @@ def tap(root, label, exact=False):
     return True
 
 
-def wait_text(text, timeout=35):
-    deadline = time.monotonic() + timeout
-    latest = ""
-    while time.monotonic() < deadline:
-        tree = ui()
-        latest = content(tree)
-        if text in latest:
-            return tree
-        time.sleep(1)
-    raise AssertionError(f"Could not see {text!r}. Visible: {latest[:1400]}")
-
-
-def wait_missing(text, timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        tree = ui()
-        if text not in content(tree):
-            return tree
-        time.sleep(1)
-    raise AssertionError(f"{text!r} remained on screen")
-
-
-def is_visible(tree, label):
-    for node in tree.iter():
-        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
-        if label in node_label(node) and bounds:
-            x1, y1, x2, y2 = map(int, bounds.groups())
-            if x2 > x1 and y2 > y1 and x1 < screen_width and y1 < screen_height:
-                return True
-    return False
-
-
 def tap_any(tree, labels):
     for label in labels:
         if tap(tree, label):
@@ -159,7 +105,7 @@ def open_url(url):
         time.sleep(1)
         tree = ui()
         text = content(tree)
-        if "Sogo vs Rico" in text or "バトルの準備中" in text:
+        if "127.0.0.1:8765" in text or "Sogo vs Rico" in text or "バトルの準備中" in text:
             return
         # The emulator is disposable and has no signed-in account.
         tap_any(tree, ["Use without an account", "Accept & continue", "Accept and continue",
@@ -186,69 +132,55 @@ def copy_site(dest, synthetic=False):
         shutil.copyfile(ROOT / "qa" / "synthetic_dashboard.json", dest / "data" / "dashboard.json")
 
 
-def scroll_find(label, tries=6):
-    for _ in range(tries):
-        tree = ui()
-        if is_visible(tree, label):
-            return tree
-        shell("input", "swipe", str(screen_width//2), str(int(screen_height*0.82)),
-              str(screen_width//2), str(int(screen_height*0.33)), "450")
-        time.sleep(0.6)
-    raise AssertionError(f"Cannot find {label!r} after scrolling: {content(ui())[:1400]}")
-
-
-def scroll_top():
-    for _ in range(4):
-        shell("input", "swipe", str(screen_width//2), str(int(screen_height*0.25)),
-              str(screen_width//2), str(int(screen_height*0.83)), "280")
-    time.sleep(1)
-
-
-def install_optional():
-    scroll_top()
-    tree = ui("before-install")
-    if not tap_any(tree, ["Customize and control Google Chrome", "More options", "その他のオプション", "その他"]):
-        result("ホーム画面への追加", "SKIP", "Chromeメニューを検出できません")
-        return
-    tree = ui("chrome-menu")
-    if not tap_any(tree, ["Add to home screen", "Add to Home screen", "ホーム画面に追加", "Install app", "アプリをインストール"]):
-        result("ホーム画面への追加", "SKIP", "メニューに追加項目が見つかりません")
-        shell("input", "keyevent", "4")
-        return
-    for _ in range(4):
-        tree = ui()
-        if not tap_any(tree, ["Install", "インストール", "Add", "追加"]):
-            break
-        time.sleep(1)
-    screenshot("install")
-    packages = shell("pm", "list", "packages").decode(errors="replace")
-    if "org.chromium.webapk" in packages:
-        result("ホーム画面への追加", "PASS", "WebAPKパッケージを確認")
-    else:
-        result("ホーム画面への追加", "INCONCLUSIVE", "インストール操作後のAndroid確認は未確定")
-
-
 def chrome_focused():
     tree = ui()
-    top_level_packages = [node.attrib.get("package", "") for node in tree]
-    print("FOCUS PACKAGES:", top_level_packages, flush=True)
-    return "com.android.chrome" in top_level_packages
+    packages = [node.attrib.get("package", "") for node in tree]
+    print("FOCUS PACKAGES:", packages, flush=True)
+    return "com.android.chrome" in packages
 
 
 def open_chrome(url):
     out = shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, "com.android.chrome")
     print("OPEN:", out.decode(errors="replace").replace("\n", " ")[:500], flush=True)
     time.sleep(15)
-    assert chrome_focused(), "Chrome is not in the foreground; skipping further taps"
+    assert chrome_focused(), "Chrome is not in the foreground"
 
 
-def back_if_chrome_banner():
-    tree = ui()
-    visible = content(tree)
-    if "Translate page?" in visible or "Install Sogo vs Rico" in visible:
-        shell("input", "keyevent", "4")
-        time.sleep(3)
-        assert chrome_focused(), "Chrome banner dismissal left Chrome"
+def confirm_add(tree):
+    for label in ("Add to Home screen", "Add to home screen", "Add automatically", "Add", "ホーム画面に追加", "追加"):
+        if tap(tree, label, exact=True):
+            time.sleep(3)
+            return True
+    return False
+
+
+def open_home_icon(prefix):
+    shell("input", "keyevent", "3")
+    time.sleep(4)
+    for index in range(3):
+        name = f"{prefix}-home-{index}"
+        screenshot(name)
+        tree = ui(name)
+        print("HOME CONTENT:", content(tree)[:750], flush=True)
+        if tap_any(tree, ["Sogo", "Rico", "10万円株式運用バトル"]):
+            time.sleep(12)
+            screenshot(prefix + "-launched")
+            print("LAUNCHED:", content(ui(prefix + "-launched"))[:750], flush=True)
+            return True
+        shell("input", "swipe", "945", "1180", "110", "1180", "450")
+        time.sleep(2)
+    return False
+
+
+def menu():
+    shell("input", "tap", str(round(screen_width * 0.94)), str(round(screen_height * 0.087)))
+    time.sleep(3)
+    tree = ui("32-menu")
+    found = tap_any(tree, ["Add to home screen", "Add to Home screen", "ホーム画面に追加", "Install app"])
+    if not found:
+        return None
+    time.sleep(3)
+    return ui("33-install-chooser")
 
 
 def main():
@@ -256,105 +188,76 @@ def main():
     shell("wm", "size", "1080x2400")
     shell("wm", "density", "420")
     shell("cmd", "alarm", "set-timezone", "Asia/Tokyo", check=False)
-    size_info = shell("wm", "size").decode()
-    sizes = re.findall(r"(\d+)x(\d+)", size_info)
+    sizes = re.findall(r"(\d+)x(\d+)", shell("wm", "size").decode())
     if sizes:
         screen_width, screen_height = map(int, sizes[-1])
     shell("input", "keyevent", "82")
     adb("reverse", "tcp:8765", "tcp:8765")
-    adb("reverse", "tcp:8766", "tcp:8766")
-    print("DEVICE:", shell("getprop", "ro.build.version.release").decode().strip(), size_info.strip(), flush=True)
-    with tempfile.TemporaryDirectory(prefix="stock-battle-qa-") as td:
-        prod, synthetic = Path(td) / "current", Path(td) / "synthetic"
-        copy_site(prod)
-        copy_site(synthetic, synthetic=True)
-        prod_server, active_server = serve(prod, 8765), serve(synthetic, 8766)
+    with tempfile.TemporaryDirectory(prefix="stock-battle-calendar-qa-") as td:
+        candidate = Path(td) / "candidate"
+        copy_site(candidate)
+        server = serve(candidate, 8765)
         try:
             open_url("http://127.0.0.1:8765/")
-            tree = wait_text("あなたの表示を選択")
-            assert tap(tree, "Rico", exact=True) or tap(tree, "Ricoを選択")
-            time.sleep(15)
-            screenshot("11-rico-selected")
-            result("Ricoを選択", "CAPTURED", "11-rico-selected.png")
+            time.sleep(10)
+            screenshot("31-candidate-calendar")
+            ui("31-candidate-calendar")
+            result("修正版の開幕日表示", "CAPTURED", "31-candidate-calendar.png")
 
-            open_chrome("http://127.0.0.1:8765/")
-            screenshot("12-rico-newtab")
-            result("通常の再表示での選択", "CAPTURED", "12-rico-newtab.png")
-            shell("am", "force-stop", "com.android.chrome")
-            time.sleep(2)
-            open_chrome("http://127.0.0.1:8765/")
-            screenshot("13-rico-force-reopen")
-            result("強制終了後の選択", "CAPTURED", "13-rico-force-reopen.png")
-
-            open_chrome("http://127.0.0.1:8766/")
-            time.sleep(15)
-            back_if_chrome_banner()
-            screenshot("14-synthetic-online")
-            result("仮想売買データのオンライン表示", "CAPTURED", "14-synthetic-online.png")
-            # Allow the service worker to install and store the page and its dashboard.
-            time.sleep(15)
-            active_server.shutdown()
-            active_server.server_close()
-            active_server = None
-            assert chrome_focused(), "Chrome left foreground before offline refresh"
-            tap_fraction(0.815, 0.152)
-            time.sleep(7)
-            screenshot("15-offline-refresh")
-            ui("15-offline-refresh")
-            result("サーバー停止後の更新", "CAPTURED", "15-offline-refresh.png")
-
-            # Reopen without force-stopping Chrome, first; then test a cold browser launch.
-            open_chrome("http://127.0.0.1:8766/")
-            screenshot("16-offline-newtab")
-            ui("16-offline-newtab")
-            result("サーバー停止中の新規表示", "CAPTURED", "16-offline-newtab.png")
-            shell("am", "force-stop", "com.android.chrome")
-            time.sleep(3)
-            open_chrome("http://127.0.0.1:8766/")
-            screenshot("17-offline-cold")
-            ui("17-offline-cold")
-            result("サーバー停止中の再起動", "CAPTURED", "17-offline-cold.png")
-
-            active_server = serve(synthetic, 8766)
-            open_chrome("http://127.0.0.1:8766/")
-            screenshot("18-reconnected")
-            result("サーバー再開後", "CAPTURED", "18-reconnected.png")
-
-            # Test installation against the actual public HTTPS origin, on this disposable emulator.
+            # Exercise installation on the already deployed public HTTPS site.
             open_chrome("https://sougo2716.github.io/stock-battle/")
-            time.sleep(12)
-            screenshot("19-public-site")
-            tree = ui("19-public-site")
-            print("PUBLIC VISIBLE:", content(tree)[:1200], flush=True)
-            # Chrome's native menu lives in the top-right system toolbar.
-            shell("input", "tap", str(round(screen_width * 0.94)), str(round(screen_height * 0.087)))
-            time.sleep(3)
-            screenshot("20-chrome-menu")
-            tree = ui("20-chrome-menu")
-            print("MENU VISIBLE:", content(tree)[:1600], flush=True)
-            if tap_any(tree, ["Add to home screen", "Add to Home screen", "ホーム画面に追加", "Install app", "アプリをインストール"]):
+            time.sleep(10)
+            screenshot("32-public")
+            tree = menu()
+            assert tree is not None, "No app installation menu"
+            screenshot("33-install-chooser")
+            if "Create shortcut" in content(tree):
+                assert tap(tree, "Install", exact=True), "No install option"
                 time.sleep(3)
-                screenshot("21-install-dialog")
-                tree = ui("21-install-dialog")
-                print("INSTALL VISIBLE:", content(tree)[:1200], flush=True)
-                if tap_any(tree, ["Install", "インストール", "Add", "追加"]):
-                    time.sleep(20)
-                    screenshot("22-install-result")
-                    ui("22-install-result")
-                    packages = shell("pm", "list", "packages").decode(errors="replace")
-                    webapks = [p for p in packages.splitlines() if "org.chromium.webapk" in p]
-                    print("WEBAPK:", webapks, flush=True)
-                    result("公開サイトのホーム画面への追加", "CAPTURED", "21-install-dialog.png, 22-install-result.png; " + str(webapks))
-                else:
-                    result("公開サイトのホーム画面への追加", "INCONCLUSIVE", "確認ボタンを検出できません")
+                tree = ui("34-install-confirm")
+                screenshot("34-install-confirm")
+            assert "Sogo" in content(tree) and tap(tree, "Install", exact=True), "No app confirmation"
+            time.sleep(12)
+            screenshot("35-after-install")
+            tree = ui("35-after-install")
+            if "Sogo" in content(tree) and "home screen" in content(tree).lower():
+                confirm_add(tree)
+            packages = []
+            for _ in range(8):
+                pkgs = shell("pm", "list", "packages").decode(errors="replace")
+                packages = [p.split(":", 1)[-1] for p in pkgs.splitlines() if "org.chromium.webapk" in p]
+                if packages:
+                    break
+                time.sleep(5)
+            print("WEBAPK:", packages, flush=True)
+            tree = ui("36-before-home")
+            if "Sogo" in content(tree) and "home screen" in content(tree).lower():
+                confirm_add(tree)
+            if open_home_icon("37"):
+                result("公開版をホーム画面から起動", "CAPTURED", "37-launched.png " + str(packages))
+            elif len(packages) == 1:
+                shell("monkey", "-p", packages[0], "-c", "android.intent.category.LAUNCHER", "1")
+                time.sleep(10)
+                screenshot("38-app-launch")
+                ui("38-app-launch")
+                result("WebAPKを起動", "CAPTURED", "38-app-launch.png " + str(packages))
             else:
-                result("公開サイトのホーム画面への追加", "INCONCLUSIVE", "Chromeメニューの内容は20-chrome-menu.png参照")
+                open_chrome("https://sougo2716.github.io/stock-battle/")
+                tree = menu()
+                if tree is not None and tap(tree, "Create shortcut", exact=True):
+                    for i in range(3):
+                        time.sleep(3)
+                        screenshot(f"39-add-{i}")
+                        tree = ui(f"39-add-{i}")
+                        if not confirm_add(tree):
+                            break
+                if open_home_icon("40"):
+                    result("ホーム画面のショートカットを起動", "CAPTURED", "40-launched.png")
+                else:
+                    result("ホーム画面から起動", "INCONCLUSIVE", "See launcher captures")
         finally:
-            prod_server.shutdown()
-            prod_server.server_close()
-            if active_server is not None:
-                active_server.shutdown()
-                active_server.server_close()
+            server.shutdown()
+            server.server_close()
 
 
 try:
