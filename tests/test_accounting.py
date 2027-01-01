@@ -788,5 +788,25 @@ class TestAccountingEngine(unittest.TestCase):
         self.assertEqual(flag_9d, "stale")
 
 
+    def test_35_calendar_progress_during_new_year_market_holidays(self):
+        doc = make_battle_doc(start_date="2027-01-01", end_date="2027-03-31")
+        dates = pd.DatetimeIndex(["2027-01-01"])
+        prices = pd.DataFrame(index=dates)
+        fx = pd.Series([150.0], index=dates)
+        for date, elapsed, remaining in [
+            ("2026-12-31", 0, 90),
+            ("2027-01-01", 1, 89),
+            ("2027-01-02", 2, 88),
+            ("2027-01-03", 3, 87),
+        ]:
+            with self.subTest(date=date):
+                dash = engine.compute_dashboard(doc, [], prices, fx, is_demo=False, eval_date=date)
+                self.assertEqual(dash["meta"]["daysElapsed"], elapsed)
+                self.assertEqual(dash["meta"]["daysRemaining"], remaining)
+                self.assertFalse(dash["meta"]["isFinished"])
+                for player in dash["players"].values():
+                    self.assertEqual(player["totalEquityJpy"], 100000)
+
+
 if __name__ == "__main__":
     unittest.main()

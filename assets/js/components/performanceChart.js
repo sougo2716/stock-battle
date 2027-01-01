@@ -6,8 +6,8 @@ import {
   formatSideJa,
   formatSignedJpy,
   pnlClass,
-} from '../format.js?v=8';
-import { sectionIcon } from './icons.js?v=8';
+} from '../format.js?v=9';
+import { sectionIcon } from './icons.js?v=9';
 
 const RANGES = [
   { id: '1W', label: '1週間', days: 7 },

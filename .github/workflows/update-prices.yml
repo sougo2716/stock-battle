@@ -21,6 +21,8 @@ on:
       - 'data/trades.json'
       - 'data/reports.json'
       - 'scripts/update_prices.py'
+      - 'tests/**'
+      - 'package.json'
       - 'assets/**'
       - 'index.html'
       - 'manifest.webmanifest'
@@ -64,6 +66,14 @@ jobs:
 
       - name: Run accounting unit tests
         run: python -m unittest discover -s tests -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run frontend regression tests
+        run: node --test tests/*.mjs
 
       - name: Strictly verify trades.json ledger integrity
         run: python scripts/update_prices.py --check-ledger

@@ -1,3 +1,43 @@
+// Calendar labels follow the current Japan date, independently of market-data refreshes.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+function parseCalendarDay(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return Math.floor(date.getTime() / DAY_MS);
+}
+
+export function millisecondsUntilNextJstDay(now = Date.now()) {
+  return DAY_MS - ((now + JST_OFFSET_MS) % DAY_MS);
+}
+
+export function withCurrentCalendar(meta, now = new Date()) {
+  if (meta.mode === 'demo') return meta;
+  const startDay = parseCalendarDay(meta.startDate);
+  const endDay = parseCalendarDay(meta.endDate);
+  const currentMs = now instanceof Date ? now.getTime() : NaN;
+  if (startDay === null || !Number.isFinite(currentMs) ||
+      (meta.endDate != null && (endDay === null || endDay < startDay))) return meta;
+
+  const today = Math.floor((currentMs + JST_OFFSET_MS) / DAY_MS);
+  const isPreSeason = !meta.isFinished && today < startDay;
+  const effectiveDay = endDay === null ? today : meta.isFinished ? endDay : Math.min(today, endDay);
+  return {
+    ...meta,
+    isPreSeason,
+    daysUntilStart: isPreSeason ? startDay - today : 0,
+    daysElapsed: isPreSeason ? 0 : Math.max(1, effectiveDay - startDay + 1),
+    daysRemaining: endDay === null ? meta.daysRemaining : endDay - Math.max(startDay - 1, effectiveDay),
+    isAfterEndPending: !meta.isFinished && endDay !== null && today > endDay,
+  };
+}
+
 export function formatJpy(value) {
   const rounded = Math.round(Number(value) || 0);
   const abs = Math.abs(rounded).toLocaleString('ja-JP');
@@ -70,12 +110,12 @@ export function formatShortDate(isoDate) {
 
 export function formatUpdatedFriendly(isoTimestamp) {
   if (!isoTimestamp) return '';
-  const d = new Date(isoTimestamp);
+  const d = new Date(Date.parse(isoTimestamp) + JST_OFFSET_MS);
   if (Number.isNaN(d.getTime())) return isoTimestamp;
-  const m = d.getMonth() + 1;
-  const day = d.getDate();
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
   return `${m}/${day} ${hh}:${mm}`;
 }
 

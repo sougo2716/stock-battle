@@ -5,9 +5,9 @@ import {
   formatSignedJpy,
   formatSignedPct,
   pnlClass,
-} from '../format.js?v=8';
-import { sectionIcon } from './icons.js?v=8';
-import { renderMascot } from './mascots.js?v=8';
+} from '../format.js?v=9';
+import { sectionIcon } from './icons.js?v=9';
+import { renderMascot } from './mascots.js?v=9';
 
 export function renderArenaHeader(
   container,
@@ -26,7 +26,7 @@ export function renderArenaHeader(
   const ricoMood = scoreboard.isTie ? 'tie' : scoreboard.leaderId === 'rico' ? 'win' : 'chase';
 
   const healthMessage = meta.isOfflineCache
-    ? 'オフラインのため、前回保存されたデータを表示しています。'
+    ? 'オフラインまたは更新エラーのため、前回のデータを表示しています。'
     : warnings.length > 0
       ? `${warnings[0]}${warnings.length > 1 ? `（ほか${warnings.length - 1}件）` : ''}`
       : '';
@@ -73,7 +73,9 @@ export function renderArenaHeader(
         ${
           meta.isFinished
             ? `<span class="day-pill day-pill--remain">決着</span>`
-            : meta.daysRemaining === 0
+            : meta.isAfterEndPending
+              ? `<span class="day-pill">集計中</span>`
+              : meta.daysRemaining === 0
               ? `<span class="day-pill day-pill--remain day-pill--final">本日最終日</span>`
               : meta.daysRemaining != null
                 ? `<span class="day-pill day-pill--remain">残り${meta.daysRemaining}日</span>`
@@ -110,7 +112,9 @@ export function renderArenaHeader(
     ? ''
     : `lead-badge--${scoreboard.leaderId}`;
 
-  const statusText = meta.isFinished
+  const statusText = meta.isAfterEndPending
+    ? '最終結果を集計中'
+    : meta.isFinished
     ? scoreboard.isTie
       ? 'シーズン決着・引き分け'
       : `シーズン優勝・${escapeHtml(leader.name)}`
@@ -118,7 +122,9 @@ export function renderArenaHeader(
       ? '現在ぴったり同点'
       : `${escapeHtml(leader.name)} リード`;
 
-  const tugCenterText = meta.isFinished
+  const tugCenterText = meta.isAfterEndPending
+    ? '確定前のスコア'
+    : meta.isFinished
     ? `最終確定 ・ 逆転 ${scoreboard.leadChangesCount}回`
     : scoreboard.isTie
       ? `同点デッドヒート ・ 逆転 ${scoreboard.leadChangesCount}回`
@@ -155,7 +161,7 @@ export function renderArenaHeader(
     }
 
     ${
-      activeCount === 0
+      activeCount === 0 && !meta.isFinished && !meta.isAfterEndPending
         ? renderDayZeroExperience(meta, sogo, rico, myPlayerId)
         : `
       <section class="card arena-hero ${heroThemeCls}" aria-label="対戦スコアボード">
@@ -175,7 +181,7 @@ export function renderArenaHeader(
               ${scoreboard.isTie ? '¥0' : formatJpy(scoreboard.leadAmountJpy)}<span class="lead-hero__unit">差</span>
             </div>
             ${
-              scoreboard.dailyHeadline
+              scoreboard.dailyHeadline && !meta.isAfterEndPending
                 ? `<div class="lead-hero__daily">${escapeHtml(scoreboard.dailyHeadline)}</div>`
                 : ''
             }
@@ -276,7 +282,8 @@ function renderDayZeroExperience(meta, sogo, rico, myPlayerId) {
         data-player="${escapeHtml(p.id)}"
         role="button"
         tabindex="0"
-        aria-label="${escapeHtml(p.name)}を選択"
+        aria-label="${escapeHtml(p.name)}を選択、総資産 ${formatJpy(p.totalEquityJpy)}"
+        aria-pressed="${isMe}"
       >
         <div class="arena-card__top">
           <span class="player-tag">
@@ -334,7 +341,7 @@ function renderDayZeroExperience(meta, sogo, rico, myPlayerId) {
           <span class="day0-guide-item__num">2</span>
           <div>
             <div class="day0-guide-item__title">取引したら約定スクショをLINEするだけ</div>
-            <div class="day0-guide-item__desc">日本株・米国株・ETF・配当に対応。「なぜ買ったか」を1行添えて送ると持ち株リストに掲載されます。</div>
+            <div class="day0-guide-item__desc">銘柄・株数・約定価格が分かる画像と一言メモをSogoへ。口座番号や氏名は隠してください。Sogoが登録すると反映されます。</div>
           </div>
         </div>
         <div class="day0-guide-item">
@@ -360,7 +367,7 @@ function renderPlayerArenaCard(player, mood, isLeader, isMe) {
       data-player="${escapeHtml(player.id)}"
       role="button"
       tabindex="0"
-      aria-label="${escapeHtml(player.name)}の持ち株を見る"
+      aria-label="${escapeHtml(player.name)}の持ち株を見る、総資産 ${formatJpy(player.totalEquityJpy)}、損益率 ${formatSignedPct(player.totalReturnPct)}"
     >
       <div class="arena-card__top">
         <span class="player-tag">

@@ -7,9 +7,9 @@ import {
   formatSignedJpy,
   formatSignedPct,
   pnlClass,
-} from '../format.js?v=8';
-import { sectionIcon } from './icons.js?v=8';
-import { renderMascot } from './mascots.js?v=8';
+} from '../format.js?v=9';
+import { sectionIcon } from './icons.js?v=9';
+import { renderMascot } from './mascots.js?v=9';
 
 function resolvePlayerTheme(player) {
   const custom = String(player?.style || '').trim();

@@ -6,8 +6,8 @@
 
 ## 運用スタイル（LINEスクショ送信 ＋ AI追記）
 
-- **Ricoの操作はゼロ**: アプリを開いたら0.1秒で最新の勝敗が表示されます（PIN入力もフォーム入力もなし）。取引したら証券アプリの約定スクショと一言メモを **LINEでSogoに送るだけ**。
-- **Sogoが10秒で反映**: 受け取ったスクショを [`AI_TRADE_GUIDE.md`](./AI_TRADE_GUIDE.md) の手順でAIに渡して `data/trades.json` に追記・テスト・pushすれば、自動計算と最新ページ公開まで完了します。
+- **Rico** は取引後に、氏名や口座番号を隠した約定画面のスクショと一言メモをLINEでSogoに送ります。
+- **Sogo** が [`AI_TRADE_GUIDE.md`](./AI_TRADE_GUIDE.md) に沿って `data/trades.json` に追記・テスト・pushすると、自動で再集計してページを公開します。
 
 ---
 
@@ -25,12 +25,13 @@
 ビルド不要の静的 ES Modules + CSS 構成のため、Pythonだけで動作確認できます。
 
 ```powershell
-# 1) 会計エンジンの単体テスト（34件）＆台帳整合性チェックを実行
+# 1) 会計エンジンの単体テストと台帳整合性チェックを実行
+pip install -r scripts/requirements.txt
 python -m unittest discover -s tests -v
 python scripts/update_prices.py --check-ledger
 
-# 2) デモデータからダッシュボードJSONを生成（オフライン動作確認用）
-python scripts/update_prices.py --demo
+# 2) 日付切り替え・データ読み込みのテスト（Node.js 22以上）
+node --test tests/*.mjs
 
 # 3) ローカルHTTPサーバーを起動
 python -m http.server 8765
@@ -40,14 +41,11 @@ python -m http.server 8765
 
 ---
 
-## 2. 本番シーズン開始前の初期化（重要）
+## 2. 2027年シーズンの開始と運用
 
-このリポジトリには動作確認用のサンプル取引11件が含まれています。本番スタート前に必ず以下を実行して Day-0 状態に初期化してください。
+本番台帳は2027年1月1日〜3月31日、各自10万円で設定済みです。初期化は不要です。表示は日本時間の午前0時に切り替わり、株価・為替の基準日は実際に取得した日付のままです。
 
-```powershell
-pip install -r scripts/requirements.txt
-python scripts/init_battle.py --start 2026-12-22 --end 2027-03-31
-```
+開幕後は実際に約定した取引から登録してください。`scripts/init_battle.py` は台帳の初期化用です。`--demo` による検証もダッシュボードを書き換えるため、別の作業コピーで行ってください。
 
 ---
 

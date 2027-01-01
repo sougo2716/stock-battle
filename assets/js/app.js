@@ -1,14 +1,15 @@
-import { renderArenaHeader } from './components/arenaHeader.js?v=8';
-import { renderPerformanceChart } from './components/performanceChart.js?v=8';
-import { renderPortfolioSection } from './components/portfolioSection.js?v=8';
-import { renderActivityFeed } from './components/activityFeed.js?v=8';
-import { renderGuideModal } from './components/guideModal.js?v=8';
-import { escapeHtml, formatShortDate, formatUpdatedFriendly } from './format.js?v=8';
+import { renderArenaHeader } from './components/arenaHeader.js?v=9';
+import { renderPerformanceChart } from './components/performanceChart.js?v=9';
+import { renderPortfolioSection } from './components/portfolioSection.js?v=9';
+import { renderActivityFeed } from './components/activityFeed.js?v=9';
+import { renderGuideModal } from './components/guideModal.js?v=9';
+import { escapeHtml, formatShortDate, formatUpdatedFriendly, withCurrentCalendar, millisecondsUntilNextJstDay } from './format.js?v=9';
+import { CONFIG } from './config.js?v=9';
 import {
   fetchDashboard,
   loadViewerRole,
   saveViewerRole,
-} from './store.js?v=8';
+} from './store.js?v=9';
 
 const params = new URLSearchParams(window.location.search);
 
@@ -24,7 +25,10 @@ const state = {
   showDebugInfo: params.get('debug') === '1',
   footerTapCount: 0,
   lastRefreshMs: 0,
+  refreshing: false,
+  nextMidnight: 0,
 };
+let midnightTimer;
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -45,18 +49,22 @@ function resolveDefaultTabPlayer(data) {
   return data.scoreboard.leaderId || 'sogo';
 }
 
-function applyViewerRole(role, announce = true) {
+function applyViewerRole(role, save = true) {
   const prevRole = state.viewerRole;
   state.viewerRole = role;
-  saveViewerRole(role);
-  if (role === 'sogo' || role === 'rico') {
-    state.activePlayerId = role;
-  }
+  if (save) saveViewerRole(role);
+  state.activePlayerId = null;
   renderShell();
-  if (announce && role !== prevRole) {
+  if (state.isGuideOpen) openGuideModal(true);
+  if (save && role !== prevRole) {
     const roleLabel = role === 'sogo' ? 'Sogo' : role === 'rico' ? 'Rico' : '観戦';
     showToast(`${roleLabel}モードに設定しました`);
   }
+}
+
+function syncViewerRole() {
+  const role = loadViewerRole();
+  if (role !== state.viewerRole) applyViewerRole(role, false);
 }
 
 function renderShell() {
@@ -66,18 +74,29 @@ function renderShell() {
     state.activePlayerId = resolveDefaultTabPlayer(state.dashboard);
   }
 
-  const meta = state.dashboard.meta || {};
+  // Rebroadcast the date even if the page stays open offline through midnight.
+  const now = Date.now();
+  const delay = millisecondsUntilNextJstDay(now);
+  state.nextMidnight = now + delay;
+  clearTimeout(midnightTimer);
+  midnightTimer = setTimeout(renderShell, delay);
+  const meta = withCurrentCalendar(state.dashboard.meta, new Date(now));
+  const viewData = { ...state.dashboard, meta };
   const activeCount = meta.activeTradesCount ?? (state.dashboard.recentTrades || []).length;
   const hasReports = (state.dashboard.reports || []).length > 0;
-  const isDayZeroClean = activeCount === 0 && !hasReports;
+  const isDayZeroClean = activeCount === 0 && !hasReports && !meta.isFinished && !meta.isAfterEndPending;
 
   const myPlayerBadge =
     state.viewerRole === 'sogo' || state.viewerRole === 'rico' ? state.viewerRole : null;
 
-  const footerStatus = meta.isPreSeason
-    ? `開幕待機中（為替 ${escapeHtml(formatShortDate(meta.asOfDate || meta.startDate))} ・ 更新 ${escapeHtml(formatUpdatedFriendly(meta.updatedAt))}）`
+  const updated = escapeHtml(formatUpdatedFriendly(meta.updatedAt));
+  const fxDate = meta.priceSources?.fxAsOf;
+  const footerStatus = meta.isAfterEndPending
+    ? `最終結果を集計中（更新 ${updated}）`
+    : activeCount === 0 && !meta.isFinished
+    ? `${meta.isPreSeason ? '開幕待機中' : '初取引待ち'}（${fxDate ? '為替 ' + escapeHtml(formatShortDate(fxDate)) + ' ・ ' : ''}更新 ${updated}）`
     : meta.asOfDate
-      ? `${escapeHtml(formatShortDate(meta.asOfDate))}${meta.isFinished ? '最終確定' : '終値時点'}（更新 ${escapeHtml(formatUpdatedFriendly(meta.updatedAt))}）`
+      ? `${escapeHtml(formatShortDate(meta.asOfDate))}${meta.isFinished ? '最終確定' : '終値時点'}（更新 ${updated}）`
       : '待機中';
 
   appEl.innerHTML = `
@@ -96,7 +115,7 @@ function renderShell() {
     </footer>
   `;
 
-  renderArenaHeader(document.getElementById('arena-root'), state.dashboard, {
+  renderArenaHeader(document.getElementById('arena-root'), viewData, {
     myPlayerId: myPlayerBadge,
     viewerRole: state.viewerRole,
     onSelectPlayer: (pid) => {
@@ -190,10 +209,7 @@ function openGuideModal(skipAnimation = false) {
     viewerRole: state.viewerRole,
     showDebugInfo: state.showDebugInfo,
     skipAnimation,
-    onChangeRole: (role) => {
-      applyViewerRole(role, true);
-      openGuideModal(true);
-    },
+    onChangeRole: (role) => applyViewerRole(role),
     onClose: closeModal,
   });
 }
@@ -206,7 +222,8 @@ function closeModal() {
 
 async function refreshDashboard(force = false, showSuccessToast = false) {
   const now = Date.now();
-  if (!force && now - state.lastRefreshMs < 15000) return;
+  if (state.refreshing || (!force && now - state.lastRefreshMs < 15000)) return;
+  state.refreshing = true;
   state.lastRefreshMs = now;
 
   const refreshBtn = document.getElementById('btn-refresh-top');
@@ -222,7 +239,7 @@ async function refreshDashboard(force = false, showSuccessToast = false) {
     }
     if (showSuccessToast) {
       if (state.dashboard?.meta?.isOfflineCache) {
-        showToast('オフラインのため保存済みデータを表示しています', 'warn');
+        showToast('最新データを取得できず、保存済みデータを表示しています', 'warn');
       } else {
         showToast('最新データに更新しました', 'ok');
       }
@@ -241,6 +258,7 @@ async function refreshDashboard(force = false, showSuccessToast = false) {
       showToast('更新データを取得できませんでした', 'error');
     }
   } finally {
+    state.refreshing = false;
     document.getElementById('btn-refresh-top')?.classList.remove('is-spinning');
   }
 }
@@ -255,15 +273,25 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+function resumeDashboard() {
+  syncViewerRole();
+  if (Date.now() >= state.nextMidnight) renderShell();
+  refreshDashboard(false);
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === CONFIG.roleKey || event.key === null) syncViewerRole();
+});
+
+window.addEventListener('online', () => refreshDashboard(true));
+
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    refreshDashboard(false);
-  }
+  if (document.visibilityState === 'visible') resumeDashboard();
 });
 
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) {
-    refreshDashboard(false);
+    resumeDashboard();
   }
 });
 

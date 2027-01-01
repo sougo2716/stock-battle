@@ -1287,12 +1287,15 @@ def compute_dashboard(
                 }
 
     start_ts = pd.Timestamp(battle["startDate"])
+    # Season labels use calendar days, including market holidays and weekends.
+    # Price as-of dates below still refer to the valuation data.
+    calendar_dt = pd.Timestamp(effective_cutoff_str)
     if is_pre_season:
         days_until_start = max(0, int((start_ts - pd.Timestamp(check_dt_str)).days))
         days_elapsed = 0
     else:
         days_until_start = 0
-        days_elapsed = max(1, int((latest_dt - start_ts).days) + 1)
+        days_elapsed = max(1, int((calendar_dt - start_ts).days) + 1)
 
     days_remaining: int | None = None
     if end_date_cfg:
@@ -1303,7 +1306,7 @@ def compute_dashboard(
             days_remaining = max(0, int((end_ts - start_ts).days) + 1)
         else:
             end_ts = pd.Timestamp(end_date_cfg)
-            days_remaining = max(0, int((end_ts - latest_dt).days))
+            days_remaining = max(0, int((end_ts - calendar_dt).days))
 
     recent_trades = []
     for tr in reversed(trades):

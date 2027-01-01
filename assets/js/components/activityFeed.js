@@ -6,8 +6,8 @@ import {
   formatShares,
   formatShortDate,
   formatSideJa,
-} from '../format.js?v=8';
-import { sectionIcon } from './icons.js?v=8';
+} from '../format.js?v=9';
+import { sectionIcon } from './icons.js?v=9';
 
 const INITIAL_VISIBLE_TRADES = 4;
 

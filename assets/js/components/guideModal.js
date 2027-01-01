@@ -1,6 +1,6 @@
-import { CONFIG } from '../config.js?v=8';
-import { escapeHtml } from '../format.js?v=8';
-import { renderMascot } from './mascots.js?v=8';
+import { CONFIG } from '../config.js?v=9';
+import { escapeHtml } from '../format.js?v=9';
+import { renderMascot } from './mascots.js?v=9';
 
 export function renderGuideModal(
   container,
@@ -50,7 +50,7 @@ export function renderGuideModal(
               <div>
                 <div class="guide-step__title">LINEで約定スクショを送るだけ</div>
                 <div class="guide-step__desc">
-                  株を売買したら、証券アプリの約定画面スクショと一言メモをSogoにLINE送信！あとは自動で集計されてダッシュボードに反映されます。
+                  株を売買したら、口座番号や氏名を隠した約定画面のスクショと一言メモをSogoへ。Sogoが取引を登録すると、自動で集計されます。
                 </div>
               </div>
             </div>
