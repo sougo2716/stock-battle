@@ -8,10 +8,10 @@
     "endDate": "2027-03-31",
     "seasonRules": "元手100,000円で2027-03-31時点の総資産（評価額＋買付余力）を競うバトル。米国株は円貨決済（売却時円換算）ルール、同点時は引き分け。",
     "asOfDate": "2027-01-01",
-    "updatedAt": "2027-01-01T10:59:41+09:00",
+    "updatedAt": "2027-01-01T16:23:23+09:00",
     "initialCapitalJpy": 100000,
     "mode": "live",
-    "usdjpy": 162.43,
+    "usdjpy": 162.55,
     "usdjpyChange": 0.0,
     "usdjpyChangePct": 0.0,
     "daysElapsed": 1,
@@ -23,7 +23,7 @@
     "priceSources": {
       "jpStockAsOf": null,
       "usStockAsOf": null,
-      "fxAsOf": "2026-12-31"
+      "fxAsOf": "2027-01-01"
     },
     "warnings": []
   },
@@ -109,14 +109,14 @@
       "sogoReturnPct": 0.0,
       "ricoReturnPct": 0.0,
       "spreadJpy": 0,
-      "usdjpy": 162.43,
+      "usdjpy": 162.55,
       "events": []
     }
   ],
   "recentTrades": [],
   "reports": [],
   "marketSnapshot": {
-    "usdjpy": 162.43,
+    "usdjpy": 162.55,
     "tickers": {}
   }
 }
